@@ -102,7 +102,8 @@ function Get-ComposerSupervisorRuntime($Process, $Settings, [string]$SettingsPat
     $bound = $command -match ('(?i)(?:^|\s)--settings\s+"' + [regex]::Escape($SettingsPath) + '"(?=\s|$)') -and
         $command -match ('(?i)(?:^|\s)--runtime\s+"' + [regex]::Escape($Runtime) + '"(?=\s|$)')
     if (-not $bound) { return }
-    if ($Process.Path -eq $Settings.node -and $command -match ('(?i)(?:^|\s)"' + [regex]::Escape($nodeScript) + '"(?=\s|$)')) { return 'node' }
+    if ($Settings.node -and $Process.Path -eq $Settings.node.Replace('/','\') -and
+        $command -match ('(?i)(?:^|\s)"' + [regex]::Escape($nodeScript) + '"(?=\s|$)')) { return 'node' }
 }
 
 function Start-ComposerSupervisor($Settings, [string]$SettingsPath, [string]$Runtime) {

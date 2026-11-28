@@ -1,10 +1,18 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {read,atomic}=require('../../src/platform/paths.cjs');
+const {info}=require('../../src/platform/process.cjs');
 const {promptProbe,saveFailure}=require('../../src/app/startup-diagnostics.cjs');
 const {Checks}=require('../../src/lifecycle/diagnostics/checks.cjs');
 const m=require('../../src/lifecycle/diagnostics/management.cjs'),{t}=require('../../src/lifecycle/diagnostics/results.cjs');
 const work=process.argv[2];fs.mkdirSync(work,{recursive:true});
 const json=(file,value)=>atomic(file,JSON.stringify(value));
+test('Windows process identity accepts forward slashes in the configured executable path',async()=>{
+  const executable=process.execPath.replaceAll('\\','/');
+  const actual=await info(process.pid,{executable});
+  assert.equal(actual.matches,true);
+  assert.deepEqual(actual,await info(process.pid,{executable:process.execPath}));
+  assert.equal((await info(process.pid,{executable:path.join(path.dirname(executable),'other.exe')})).matches,false);
+});
 test('heartbeat uses exact 100ns Windows identity and stale processes fail closed',async()=>{
   const runtime=fs.mkdtempSync(path.join(work,'state-')),stamp='2025-01-02T03:04:05.0123456Z';
   const receipt={supervisorPid:100,startedAt:stamp,stamp:'A'},created=m.startedAt(receipt),now=Date.now();

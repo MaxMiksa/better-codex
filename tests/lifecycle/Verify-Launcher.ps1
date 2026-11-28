@@ -72,7 +72,7 @@ Assert-Launch 'old-running-package-not-assumed-current' (-not $plan.attach -and 
 & {
     $current = Get-Process -Id $PID
     $record = @{supervisorPid=$PID;startedAt=$current.StartTime.ToUniversalTime().ToString('o');stamp='fixture'}
-    $testSettings = @{node=$current.Path}
+    $testSettings = @{node=$current.Path.Replace('\','/')}
     $script:spawnedForCheck = 0
     function Get-Content { $record | ConvertTo-Json }
     function Test-Path { param($LiteralPath) return $LiteralPath.EndsWith('launcher.json') -and $LiteralPath -notlike '*token-hud*' }
@@ -82,7 +82,10 @@ Assert-Launch 'old-running-package-not-assumed-current' (-not $plan.attach -and 
     }
     function Set-Content { }
     function Get-ComposerSupervisorStamp { 'fixture' }
-    function Get-ComposerSupervisorRuntime($Process, $Settings) { if ($Process.Path -eq $Settings.node) { 'node' } }
+    function Get-CimInstance {
+        @{CommandLine=('"node.exe" "{0}" --settings "unused-settings.json" --runtime "{1}"' -f
+            (Join-Path $script:BetterCodexRoot 'src/app/supervisor.cjs'),$PSScriptRoot)}
+    }
     $reused = Start-ComposerSupervisor $testSettings 'unused-settings.json' $PSScriptRoot
     Assert-Launch 'live-supervisor-json-receipt-is-reused' ($reused -eq $PID -and $script:spawnedForCheck -eq 0)
     $record.startedAt = $current.StartTime.AddSeconds(-1).ToUniversalTime().ToString('o')

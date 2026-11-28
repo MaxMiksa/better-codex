@@ -124,7 +124,9 @@ test('only verified desktop evidence can recommend relaunch',async()=>{
   const f=fixture();f.checks.desktop=chosen;
   f.listeners=[{pid:999}];
   let result=await f.checks.enhancements();assert.equal(result.state,'unknown');assert.equal(result.restartRecommended,undefined);
+  assert.equal(result.suggestion,'');
   f.checks.desktop={...chosen,debuggingRequested:false};
   result=await f.checks.enhancements();assert.equal(result.restartRecommended,true);
+  assert.equal(result.suggestion,t('hudHint'));
   f.alive=false;result=await f.checks.enhancements();assert.equal(result.state,'unknown');
 });

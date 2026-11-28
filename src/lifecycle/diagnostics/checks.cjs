@@ -191,7 +191,7 @@ class Checks{
     return withGateway(result,local);
   }
   async enhancements(){
-    const unavailable=()=>row('enhancements','unknown',t('hudUnavailable'),t('hudHint'));
+    const unavailable=()=>row('enhancements','unknown',t('hudUnavailable'));
     const chosen=this.desktop;
     if(!chosen||!await this.platform.ownerAlive(chosen))return unavailable();
     const deadline=this.clock()+this.time.hud,fresh=(value,ms)=>value<=this.clock()+2000&&value>this.clock()-ms;
@@ -222,9 +222,10 @@ class Checks{
     let reason=this.launchReason();
     if(!chosen.debuggingRequested)reason='restart-required';
     const summary={'restart-required':'hudNoInterface','unverified-listener':'hudIdentityUnverified','hud-preparation-failed':'hudDependencies'}[reason];
-    if(summary)return {...row('enhancements','warning',text('launch.'+reason),t('hudHint'),{summary:t(summary)}),restartRecommended:reason==='restart-required'};
+    const restartRecommended=reason==='restart-required';
+    if(summary)return {...row('enhancements','warning',text('launch.'+reason),restartRecommended?t('hudHint'):'',{summary:t(summary)}),restartRecommended};
     const absent=await this.platform.listeners(this.settings.port).then(rows=>rows.length===0,()=>false);
-    return absent?{...unavailable(),state:'warning',status:t('warning'),restartRecommended:true}:unavailable();
+    return absent?{...row('enhancements','warning',t('hudUnavailable'),t('hudHint')),restartRecommended:true}:unavailable();
   }
   async permissions(){
     let elevated;

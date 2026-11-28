@@ -10,7 +10,9 @@ function detached(file,args){
   });
 }
 function info(pid,{executable,argument,native=checked,timeout}={}){
-  return native('process-info',['--input-stdin'],{timeout,input:{pid:String(pid),executable,argument}});
+  return native('process-info',['--input-stdin'],{
+    timeout,input:{pid:String(pid),executable:executable?.replaceAll('/','\\'),argument}
+  });
 }
 function nodeVersion(version){
   const [major,minor,patch]=version.replace(/^v/,'').split('.').map(Number);
