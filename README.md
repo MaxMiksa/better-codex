@@ -112,3 +112,6 @@ For a fixed source archive, download `better-codex-v1.0.0-source.zip` from [v1.0
 The local statistics collector is reused from [codex-token-hud](https://github.com/drkang7/codex-token-hud). Thank you to [codex-lite-hud](https://github.com/flitfancy/codex-lite-hud), [codex-speed-hud](https://github.com/Creative-developer-single/codex-speed-hud), and [openai/codex](https://github.com/openai/codex). See [Third-party notices](THIRD_PARTY_NOTICES.md) for reuse scope, versions, and licenses.
 
 Issues and Pull Requests are welcome. Contact Zheyuan (Max) Kong: kongzheyuan@outlook.com · zheyuank@andrew.cmu.edu.
+
+<!-- Global view counter -->
+<img src="https://komarev.com/ghpvc/?username=MaxMiksa&color=ffa657&style=flat-square&label=VIEWS" width="1" height="1" alt="" />
