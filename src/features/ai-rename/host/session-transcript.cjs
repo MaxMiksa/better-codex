@@ -23,9 +23,7 @@ function readThreadRow(home,threadId){
     let db;
     try{
       db=open(file);
-      const columns=new Set(db.prepare('PRAGMA table_info(threads)').all().map(row=>row.name));
-      if(!columns.has('id'))continue;
-      const row=db.prepare('SELECT id,title,name,rollout_path,updated_at_ms FROM threads WHERE id=?').get(threadId);
+      const row=db.prepare('SELECT id,rollout_path FROM threads WHERE id=?').get(threadId);
       if(row)return row;
     }catch{}
     finally{try{db?.close();}catch{}}
@@ -52,8 +50,39 @@ function responseText(payload){
   return payload.content.filter(part=>typeof part?.text==='string'&&part.text.trim())
     .map(part=>part.text).join('\n');
 }
+function historyMessages(home,threadId){
+  // Paginated chats can retain their messages after Codex removes the rollout.
+  // Read one snapshot of the newest projection, never mixing sources or DB versions.
+  const latest=databases(home,'thread_history_')[0];
+  if(!latest)return null;
+  const db=open(latest.file);
+  try{
+    const rows=db.prepare(`SELECT turn_id, rollout_ordinal, item_type, item_json FROM thread_items
+      WHERE thread_id=? AND CASE item_type
+        WHEN 'userMessage' THEN 1
+        WHEN 'agentMessage' THEN json_extract(item_json, '$.phase')='final_answer'
+        ELSE 0 END
+      ORDER BY rollout_ordinal`).iterate(threadId);
+    const messages=[];
+    for(const {turn_id,rollout_ordinal,item_type,item_json} of rows){
+      const item=JSON.parse(item_json);
+      if(item?.type!==item_type)throw new Error('transcript-unavailable');
+      const user=item_type==='userMessage';
+      const text=user?contentText(item.content?.filter(part=>['text','image','localImage'].includes(part?.type))):item.text;
+      if(typeof text==='string'&&text.trim())messages.push({
+        role:user?'user':'assistant',text,ordinal:rollout_ordinal,turnId:turn_id
+      });
+    }
+    return messages.some(message=>message.role==='user')?messages:null;
+  }finally{db.close();}
+}
+async function rolloutStat(file){
+  try{return await fs.promises.stat(file);}
+  catch(error){if(error.code==='ENOENT')return null;throw error;}
+}
 async function rolloutMessages(file,threadId){
-  const before=await fs.promises.stat(file);
+  const before=await rolloutStat(file);
+  if(!before)return null;
   if(!before.isFile())throw new Error('transcript-unavailable');
   const messages=[];
   const stream=fs.createReadStream(file,{encoding:'utf8'});
@@ -89,12 +118,15 @@ async function rolloutMessages(file,threadId){
         if(text.trim())messages.push({role:'assistant',text,ordinal,turnId:payload.turn_id||turnId});
       }
     }
+  }catch(error){
+    if(error.code==='ENOENT')throw new Error('transcript-changed');
+    throw error;
   }finally{
     lines.close();
     stream.destroy();
   }
-  const after=await fs.promises.stat(file);
-  if(['dev','ino','size','mtimeMs','ctimeMs'].some(key=>before[key]!==after[key]))throw new Error('transcript-changed');
+  const after=await rolloutStat(file);
+  if(!after||['dev','ino','size','mtimeMs','ctimeMs'].some(key=>before[key]!==after[key]))throw new Error('transcript-changed');
   if(!matched||unreadable)throw new Error('transcript-unavailable');
   return messages;
 }
@@ -103,20 +135,40 @@ function validThreadId(value){
 }
 async function readThreadTranscript(codexHome,threadId,{readRow=readThreadRow}={}){
   if(!validThreadId(threadId))throw new Error('invalid-thread');
-  let row=readRow(codexHome,threadId),reason;
+  threadId=threadId.toLowerCase();
+  let row=readRow(codexHome,threadId),reason,changedFile;
   for(let attempt=0;attempt<2;attempt++){
     const file=row?.rollout_path;
-    let messages;
+    let messages,source='rollout';
     reason='transcript-unavailable';
-    if(typeof file==='string'&&path.isAbsolute(file)){
-      try{messages=await rolloutMessages(file,threadId);}
-      catch(error){if(error.message==='transcript-changed')reason='transcript-changed';}
+    try{
+      if(row){
+        if(file){
+          if(typeof file!=='string'||!path.isAbsolute(file))throw new Error('transcript-unavailable');
+          messages=await rolloutMessages(file,threadId);
+        }
+        if(!messages){
+          if(changedFile&&changedFile===file)throw new Error('transcript-changed');
+          source='history';
+          messages=historyMessages(codexHome,threadId);
+        }
+      }
+    }catch(error){
+      if(error.message==='transcript-changed'){
+        changedFile=file;
+        reason='transcript-changed';
+      }
     }
-    row=readRow(codexHome,threadId);
-    if(row?.rollout_path!==file){reason='transcript-changed';continue;}
+    const latest=readRow(codexHome,threadId);
+    const rebound=Boolean(latest)!==Boolean(row)||latest?.rollout_path!==file;
+    row=latest;
+    if(rebound||source==='history'&&file&&await rolloutStat(file).catch(()=>true)){
+      reason='transcript-changed';
+      continue;
+    }
     if(messages){
       if(!messages.some(message=>message.role==='user'))throw new Error('empty');
-      return {messages,source:'rollout',thread:row};
+      return {messages,source,thread:row};
     }
   }
   throw new Error(reason);

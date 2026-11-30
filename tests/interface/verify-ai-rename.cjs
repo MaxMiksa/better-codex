@@ -83,16 +83,23 @@ async function waitFor(predicate,timeout=3000){
       message('user','补充消息'),message('assistant','最终回复')
     ]);
     const state=new DatabaseSync(path.join(root,'state_5.sqlite'));
-    state.exec('CREATE TABLE threads (id TEXT,title TEXT,name TEXT,rollout_path TEXT,updated_at_ms INTEGER)');
-    state.prepare('INSERT INTO threads VALUES (?,?,?,?,?)').run(id,'title',null,rollout,1);
+    state.exec('CREATE TABLE threads (id TEXT,rollout_path TEXT)');
+    state.prepare('INSERT INTO threads VALUES (?,?)').run(id,rollout);
+    state.prepare('INSERT INTO threads VALUES (?,?)').run(otherId,path.join(root,'no-history.jsonl'));
     state.close();
     const history=new DatabaseSync(path.join(root,'thread_history_1.sqlite'));
     history.exec('CREATE TABLE thread_items (thread_id TEXT,turn_id TEXT,item_id TEXT,rollout_ordinal INTEGER,item_json TEXT,item_type TEXT)');
-    history.exec('CREATE TABLE thread_turns (thread_id TEXT,turn_id TEXT,final_agent_item_id TEXT)');
     const insert=history.prepare('INSERT INTO thread_items VALUES (?,?,?,?,?,?)');
-    insert.run(id,'t1','u1',1,JSON.stringify({type:'userMessage',content:[{type:'text',text:'旧任务'}]}),'userMessage');
-    insert.run(id,'t1','a1',2,JSON.stringify({type:'agentMessage',phase:'final_answer',text:'旧结果'}),'agentMessage');
-    history.prepare('INSERT INTO thread_turns VALUES (?,?,?)').run(id,'t1','a1');
+    const add=(threadId,turn,itemId,ordinal,item)=>insert.run(threadId,turn,itemId,ordinal,JSON.stringify(item),item.type);
+    add(id,'t2','u2',4,{type:'userMessage',content:[{type:'text',text:'跟进'}]});
+    add(id,'t1','a1',3,{type:'agentMessage',phase:'final_answer',text:'旧结果。后续正文。'});
+    add(id,'t1','other',2,{type:'agentMessage',phase:'commentary',text:'过程消息'});
+    add(id,'t1','u1',1,{type:'userMessage',content:[
+      {type:'text',text:'# AGENTS.md instructions for x'},{type:'text',text:'旧任务。完整请求。'},
+      {type:'localImage',path:'image-path-not-sent'},{type:'skill',path:'skill-path-not-sent'}
+    ]});
+    insert.run(id,'t2','tool',5,'not valid JSON','commandExecution');
+    add(otherId,'t1','a1',1,{type:'agentMessage',phase:'final_answer',text:'另一条聊天的结果'});
     history.close();
     const active=await transcript.readThreadTranscript(root,id);
     check('current-rollout-wins-over-populated-stale-history',active.source==='rollout'&&active.messages.map(item=>item.text).join('|')===
@@ -108,9 +115,43 @@ async function waitFor(predicate,timeout=3000){
     await assert.rejects(transcript.readThreadTranscript(root,id,{readRow:()=>readAt(reads++%2?rollout:retired)}),/^Error: transcript-changed$/);
     check('repeated-path-change-refuses-to-name',reads===3);
     await assert.rejects(transcript.readThreadTranscript(root,id,{readRow:()=>readAt(wrong)}),/^Error: transcript-unavailable$/);
-    await assert.rejects(transcript.readThreadTranscript(root,id,{readRow:()=>readAt(path.join(root,'missing.jsonl'))}),/^Error: transcript-unavailable$/);
     await assert.rejects(transcript.readThreadTranscript(root,id,{readRow:()=>readAt(assistantOnly)}),/^Error: empty$/);
-    check('missing-mismatched-and-assistant-only-files-do-not-fall-back',true);
+    check('mismatched-and-assistant-only-rollouts-do-not-fall-back',true);
+
+    const appearing=path.join(root,'appearing.jsonl');
+    reads=0;
+    const appeared=await transcript.readThreadTranscript(root,id,{readRow:()=>{
+      if(++reads===2)write(appearing,[meta(id),message('user','刚恢复的聊天')]);
+      return readAt(appearing);
+    }});
+    check('a-rollout-restored-during-fallback-wins',appeared.source==='rollout'&&appeared.messages[0].text==='刚恢复的聊天');
+
+    fs.unlinkSync(rollout);
+    const old=await transcript.readThreadTranscript(root,id);
+    const excerpt='【第 1 轮】\n【用户消息 1】\n旧任务。完整请求。\n[图片]\n\n【模型回复 1】\n旧结果。\n\n【第 2 轮】\n【用户消息 1】\n跟进';
+    check('missing-rollout-uses-ordered-history-with-the-same-privacy-rules',old.source==='history'&&
+      transcript.formatTranscript(old.messages)===excerpt);
+    await assert.rejects(transcript.readThreadTranscript(root,otherId),/^Error: transcript-unavailable$/);
+    await assert.rejects(transcript.readThreadTranscript(root,id,{readRow:()=>null}),/^Error: transcript-unavailable$/);
+    check('history-without-a-user-or-current-thread-row-cannot-be-used',true);
+
+    const prompts=[],saves=[],notices=[];
+    const cold=rename.createAiRenameManager({settings:{codexHome:root},resolveExecutable:async()=>'fixture',
+      callFactory:()=>({run:async prompt=>{prompts.push(prompt);return '{"title":"bug：旧聊天重命名"}';}}),
+      applyTitle:async({threadId})=>saves.push(threadId)
+    });
+    try{
+      const report=(_status,notice)=>notices.push(notice);
+      await cold.start({requestId:'cold-single',threadId:id},report);
+      await cold.startProject({requestId:'cold-batch',projectId:id,threadIds:[id,otherId]},report,{
+        listTargets:async ids=>ids.map(id=>({id,name:'old'})),
+        saveTitle:async({threadId})=>saves.push(threadId)
+      });
+      check('single-and-batch-rename-unopened-chats-using-history',saves.join()===String([id,id])&&prompts.length===2&&
+        prompts.every(prompt=>prompt.endsWith(`<session>\n${excerpt}\n</session>`))&&
+        notices.some(notice=>notice.requestId==='cold-single'&&notice.phase==='success')&&
+        notices.at(-1).renamed===1&&notices.at(-1).failed===1);
+    }finally{await cold.close();}
   }finally{
     fs.rmSync(root,{recursive:true,force:true});
   }
