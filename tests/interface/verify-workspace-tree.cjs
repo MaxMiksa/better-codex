@@ -693,6 +693,18 @@ async function checkNativeActions(){
         if(composer.hasAttribute('data-codex-composer-root'))composer.replaceWith(thread);
         app.change(id);
       };
+      app.showProject=({id,threadId,roots})=>{
+        const row=document.createElement('button');
+        row.dataset.appActionSidebarProjectRow='';
+        row.dataset.appActionSidebarProjectId=id;
+        row.dataset.appActionSidebarProjectLabel='Moved project';
+        const hostProps=row.__reactProps$fixture={committed:true};
+        row.__reactFiber$fixture={alternate:{stateNode:row,memoizedProps:hostProps,return:{memoizedProps:{group:{
+          projectId:id,projectKind:'local',isCodexWorktree:false,rootPaths:roots,threadKeys:['local:'+threadId]
+        }}}}};
+        document.body.append(row);
+        return row;
+      };
       document.querySelector('#sidebar').addEventListener('contextmenu',event=>{
         event.preventDefault();
         const background=document.querySelector('[data-app-shell-active-page="true"]');
@@ -732,7 +744,10 @@ async function checkNativeActions(){
           if(method==='thread/read')result={thread:{id:params.threadId,cwd:app.roots[params.threadId],projectId:app.projectIds[params.threadId]}};
           else if(method==='project/list')result={data:app.projects,nextCursor:null};
           else if(method==='project/read')result={project:app.projects.find(p=>p.id===params.projectId)};
-          else if(method==='fs/getMetadata')result={isDirectory:!!app.files[path],isFile:false,isSymlink:path===app.link};
+          else if(method==='fs/getMetadata'){
+            if(app.metadataErrors?.[path])error={code:-32603,message:app.metadataErrors[path]};
+            else result={isDirectory:!!app.files[path],isFile:false,isSymlink:path===app.link};
+          }
           else if(method==='fs/watch'){app.watches.set(params.watchId,path);result={};}
           else if(method==='fs/unwatch'){app.watches.delete(params.watchId);result={};}
           else if(method==='fs/readDirectory'){
@@ -1150,6 +1165,54 @@ async function checkNativeActions(){
     check('unregistered sessions at the same normalized workspace share the loaded tree', (await roots()).length===fallbackReads&&
       await evalPage(()=>[...fixture.watches.values()].join()==='D:\\work\\unregistered'));
     await click();await noPane();
+
+    const movedRoot='D:\\work\\renamed',oldRoot='D:\\work\\old-name';
+    const movedProjectId='44000000-0000-0000-0000-000000000001';
+    await page.evaluate(({h,movedProjectId,movedRoot,oldRoot})=>{
+      fixture.roots[h]=oldRoot;
+      fixture.metadataErrors={[oldRoot]:'系统找不到指定的文件。 (os error 2)'};
+      fixture.files[movedRoot]=[['renamed.md']];
+      fixture.moveRow=fixture.showProject({id:movedProjectId,threadId:h,roots:[movedRoot]});
+      fixture.moveRequests=fixture.requests.length;
+      localStorage.setItem('better-codex:workspace-tree-open:root:'+oldRoot.toLowerCase(),'1');
+      fixture.change(h);
+    },{h,movedProjectId,movedRoot,oldRoot});
+    await waitRow('renamed.md');
+    check('a missing old working directory follows the single current root of its native project',
+      await projectName.getByText('Moved project',{exact:true}).isVisible()&&
+      await page.evaluate(({movedRoot,oldRoot})=>{
+        const reads=fixture.requests.slice(fixture.moveRequests);
+        return reads.some(r=>r.method==='fs/getMetadata'&&r.params.path===oldRoot)&&
+          reads.filter(r=>['fs/readDirectory','fs/watch'].includes(r.method)).every(r=>r.params.path===movedRoot);
+      },{movedRoot,oldRoot}));
+
+    const verifyNoMove=async (setup,{cwd,error,hasFiles=false,mode='local',multi=false})=>{
+      await setEnabled(false);
+      await page.evaluate(({h,movedProjectId,movedRoot,cwd,error,hasFiles,mode,multi})=>{
+        fixture.moveRow.remove();
+        fixture.moveRow=fixture.showProject({id:movedProjectId,threadId:h,roots:multi?[movedRoot,'D:\\work\\second-root']:[movedRoot]});
+        fixture.roots[h]=cwd;
+        fixture.metadataErrors=error?{[cwd]:error}:{};
+        if(hasFiles)fixture.files[cwd]=[['original.md']];
+        else delete fixture.files[cwd];
+        fixture.showComposer({id:h,root:cwd,projectId:movedProjectId,mode});
+        fixture.moveRequests=fixture.requests.length;
+      },{h,movedProjectId,movedRoot,cwd,error,hasFiles,mode,multi});
+      await setEnabled(true);
+      if(hasFiles)await waitRow('original.md');
+      else await pane.getByText('当前无法读取工作区文件').waitFor();
+      check(setup,await page.evaluate(root=>!fixture.requests.slice(fixture.moveRequests).some(r=>r.params.path===root),movedRoot));
+    };
+    await verifyNoMove('a project move never replaces an existing execution directory',{cwd:oldRoot,hasFiles:true});
+    await verifyNoMove('access denied is not a missing directory',{cwd:oldRoot,error:'Access is denied. (os error 5)'});
+    await verifyNoMove('missing worktrees never follow the main project root',{
+      cwd:'C:\\Users\\FixtureUser\\.codex\\worktrees\\gone\\app',error:'Path not found. (os error 3)',mode:'worktree'
+    });
+    await verifyNoMove('an ambiguous multi-root project is not guessed',{
+      cwd:oldRoot,error:'File not found. (os error 2)',multi:true
+    });
+    await click();await noPane();
+    await page.evaluate(h=>{fixture.moveRow.remove();fixture.hideComposer(h);},h);
     await change(b);
     await page.evaluate(b=>{
       const remote=document.createElement('div');

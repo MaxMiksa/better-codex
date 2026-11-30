@@ -164,7 +164,9 @@
       if (d?.hostId !== "local") return;
       if (d.type === "mcp-response") {
         const result = d.message;
-        pending.get(result?.id)?.(result?.error ? "rejected" : null, result?.result);
+        const error = result?.error;
+        const missing = error?.code === -32603 && typeof error.message === "string" && /\(os error [23]\)$/.test(error.message.trim());
+        pending.get(result?.id)?.(error ? missing ? "path-missing" : "rejected" : null, result?.result);
       } else if (!closed && d.type === "mcp-notification" && d.method === "fs/changed") {
         onChanged?.(d.params?.watchId);
       }
@@ -180,6 +182,14 @@
         if (!pending.size) window.removeEventListener("message", receive);
       }
     };
+  }
+  async function workspacePathState(transport, path) {
+    try {
+      const meta = await transport.send("fs/getMetadata", { path }, 1400);
+      return meta?.isDirectory === true && meta.isSymlink === false ? "directory" : "unavailable";
+    } catch (error) {
+      return error === "path-missing" ? "missing" : "unavailable";
+    }
   }
   function createWorkspaceDirectories({
     root,
@@ -367,6 +377,7 @@
   var SIDEBAR_ROW = "[data-app-action-sidebar-thread-id]";
   var SIDEBAR_PROJECT_ID = "data-app-action-sidebar-project-id";
   var SIDEBAR_PROJECT_LABEL = "data-app-action-sidebar-project-label";
+  var SIDEBAR_PROJECT_ROW = "[data-app-action-sidebar-project-row]";
   var ID_PATTERN = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
   var EXCLUDED = '[inert],[aria-hidden="true"]';
   var PERSISTENT_BLOCK = '[inert]:not([data-inert-ed]),[aria-hidden="true"]:not([data-aria-hidden])';
@@ -476,12 +487,18 @@
     const sameScope = (a, b) => Boolean(a && b && a.id === b.id && a.page === b.page && a.content === b.content && a.dock === b.dock && a.composer === b.composer);
     const localRoot = (value) => allowedRoot(value, bcTreeRoots);
     const sameWorkspace = (a, b) => Boolean(a?.root && b?.root && a.key === b.key && a.root.toLowerCase() === b.root.toLowerCase());
-    function mountedComposer(node) {
+    function mountedFiber(node) {
       const key = node && Object.keys(node).find((k) => k.startsWith("__reactFiber$"));
-      const fiber = key ? node[key] : null;
+      const host = node;
+      const fiber = key ? host?.[key] : null;
       if (!fiber) return null;
+      const props = host?.[key.replace("__reactFiber$", "__reactProps$")];
+      if (props) {
+        if (fiber.stateNode === node && fiber.memoizedProps === props) return fiber;
+        if (fiber.alternate?.stateNode === node && fiber.alternate.memoizedProps === props) return fiber.alternate;
+      }
       let root = fiber;
-      for (let i = 0; root.return && i < 220; i++) root = root.return;
+      for (let i = 0; root.return && i < 512; i++) root = root.return;
       if (root.stateNode?.current === root) return fiber;
       return root.alternate && root.stateNode?.current === root.alternate ? fiber.alternate : null;
     }
@@ -501,27 +518,65 @@
       if (!fiber || !projectId) return null;
       let root = null;
       let execution = null;
+      for (const props of composerProps(fiber)) {
+        if (props?.composerMode !== "local") continue;
+        if (props.hostId === "local" && props.conversationId === id && Array.isArray(props.roots) && props.roots.length === 1) {
+          const next = localRoot(props.roots[0]);
+          if (!next || root && root.toLowerCase() !== next.toLowerCase()) return null;
+          root = next;
+        }
+        if (props.currentLocalExecutionHostId === "local") {
+          const next = localRoot(props.currentLocalExecutionCwd);
+          if (!next || execution && execution.toLowerCase() !== next.toLowerCase()) return null;
+          execution = next;
+        }
+      }
+      return root && execution && root.toLowerCase() === execution.toLowerCase() ? { root, key: "project:" + projectId, projectId } : null;
+    }
+    function* composerProps(fiber) {
+      if (!fiber) return;
       const stack = [fiber.child];
       for (let i = 0; stack.length && i < 300; i++) {
         const node = stack.pop();
         if (!node) continue;
-        const props = node.memoizedProps;
-        if (props?.composerMode === "local") {
-          if (props.hostId === "local" && props.conversationId === id && Array.isArray(props.roots) && props.roots.length === 1) {
-            const next = localRoot(props.roots[0]);
-            if (!next || root && root.toLowerCase() !== next.toLowerCase()) return null;
-            root = next;
-          }
-          if (props.currentLocalExecutionHostId === "local") {
-            const next = localRoot(props.currentLocalExecutionCwd);
-            if (!next || execution && execution.toLowerCase() !== next.toLowerCase()) return null;
-            execution = next;
-          }
-        }
+        yield node.memoizedProps;
         if (node.sibling) stack.push(node.sibling);
         if (node.child) stack.push(node.child);
       }
-      return root && execution && root.toLowerCase() === execution.toLowerCase() ? { root, key: `project:${projectId}`, projectId } : null;
+    }
+    function movedProject(scope, cwd, knownId) {
+      if (!scope.id) return null;
+      const old = cwd.toLowerCase();
+      const codexHome = windowsPath(bcTreeRoots.codexHome)?.toLowerCase();
+      if (old.includes("\\.codex\\worktrees\\") || codexHome && old.startsWith(codexHome + "\\worktrees\\")) {
+        return null;
+      }
+      for (const props of composerProps(mountedFiber(scope.composer))) {
+        if (props?.composerMode === "worktree") return null;
+      }
+      const key = "local:" + scope.id;
+      let match = null;
+      for (const row of document.querySelectorAll(SIDEBAR_PROJECT_ROW)) {
+        const id = row.getAttribute(SIDEBAR_PROJECT_ID);
+        if (!id || !ID_PATTERN.test(id)) continue;
+        for (let node = mountedFiber(row), i = 0; node && i < 40; node = node.return, i++) {
+          const group = node.memoizedProps?.group;
+          if (group?.projectId !== id || !Array.isArray(group.threadKeys) || !group.threadKeys.includes(key)) {
+            continue;
+          }
+          if (group.projectKind !== "local" || group.isCodexWorktree !== false || !Array.isArray(group.rootPaths) || group.rootPaths.length !== 1) return null;
+          const root = localRoot(group.rootPaths[0]);
+          const path = root?.toLowerCase();
+          if (!root || !path || path === old || path.startsWith(old + "\\") || old.startsWith(path + "\\")) {
+            return null;
+          }
+          const groupId = id.toLowerCase();
+          if (knownId && knownId !== groupId || match && (match.id !== groupId || match.root.toLowerCase() !== path)) return null;
+          match = { id: groupId, root };
+          break;
+        }
+      }
+      return match;
     }
     function registeredProject(root, projects) {
       const path = root.toLowerCase();
@@ -661,7 +716,7 @@
         if (!enabled || binding !== context || context.pending) return false;
         const scope = layout();
         if (!scope || !sameScope(context.scope, scope)) return false;
-        const fiber = mountedComposer(scope.composer);
+        const fiber = mountedFiber(scope.composer);
         const projectId = selectedLocalProject(fiber);
         return context.projectSelection === projectId && (!context.native || sameWorkspace(context, nativeWorkspace(scope, fiber, projectId)));
       },
@@ -1124,11 +1179,29 @@
           return;
         }
         const thread = result?.thread;
-        const root = thread?.id === scope.id ? localRoot(thread.cwd) : null;
+        let root = thread?.id === scope.id ? localRoot(thread.cwd) : null;
         if (root) {
-          const fiber = mountedComposer(scope.composer);
+          const fiber = mountedFiber(scope.composer);
           context.projectSelection = selectedLocalProject(fiber);
-          explicitId = context.projectSelection ?? (ID_PATTERN.test(thread.projectId ?? "") ? thread.projectId.toLowerCase() : null);
+          const threadProjectId = ID_PATTERN.test(thread.projectId ?? "") ? thread.projectId.toLowerCase() : null;
+          explicitId = context.projectSelection ?? threadProjectId;
+          const move = movedProject(scope, root, threadProjectId);
+          if (move && await workspacePathState(transport, root) === "missing" && valid() && await workspacePathState(transport, move.root) === "directory" && valid()) {
+            const latest = movedProject(scope, root, threadProjectId);
+            if (latest?.id === move.id && latest.root.toLowerCase() === move.root.toLowerCase()) {
+              const oldKey = "root:" + root.toLowerCase();
+              if (remembered(oldKey)) {
+                remember("project:" + move.id, true);
+                remember(oldKey, false);
+              }
+              root = move.root;
+              explicitId = move.id;
+            }
+          }
+          if (!valid()) {
+            transport.close();
+            return;
+          }
           let registered = null;
           if (!explicitId) {
             try {
@@ -1179,7 +1252,7 @@
         return null;
       }
       const unchanged = sameScope(binding?.scope, scope);
-      const fiber = mountedComposer(scope.composer);
+      const fiber = mountedFiber(scope.composer);
       const projectSelection = selectedLocalProject(fiber);
       const projectChanged = unchanged && projectSelection !== binding.projectSelection;
       const hint = !unchanged || projectChanged || binding.native || !scope.id ? nativeWorkspace(scope, fiber, projectSelection) : null;

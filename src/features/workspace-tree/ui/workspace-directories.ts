@@ -58,7 +58,12 @@ export function createWorkspaceTransport(onChanged?: (watchId: string) => void):
     if (d?.hostId !== 'local') return;
     if (d.type === 'mcp-response') {
       const result = d.message;
-      pending.get(result?.id)?.(result?.error ? 'rejected' : null, result?.result);
+      const error = result?.error;
+      // Windows App Server exposes ERROR_FILE_NOT_FOUND / ERROR_PATH_NOT_FOUND
+      // through its internal error. Match the OS code, not the localized text.
+      const missing = error?.code === -32603 && typeof error.message === 'string' &&
+        /\(os error [23]\)$/.test(error.message.trim());
+      pending.get(result?.id)?.(error ? (missing ? 'path-missing' : 'rejected') : null, result?.result);
     } else if (!closed && d.type === 'mcp-notification' && d.method === 'fs/changed') {
       onChanged?.(d.params?.watchId);
     }
@@ -75,6 +80,18 @@ export function createWorkspaceTransport(onChanged?: (watchId: string) => void):
       if (!pending.size) window.removeEventListener('message', receive);
     },
   };
+}
+
+export async function workspacePathState(
+  transport: WorkspaceTransport,
+  path: string,
+): Promise<'directory' | 'missing' | 'unavailable'> {
+  try {
+    const meta = await transport.send('fs/getMetadata', { path }, 1400);
+    return meta?.isDirectory === true && meta.isSymlink === false ? 'directory' : 'unavailable';
+  } catch (error) {
+    return error === 'path-missing' ? 'missing' : 'unavailable';
+  }
 }
 
 // Read-only, per-panel App Server session. Request just the root and expanded

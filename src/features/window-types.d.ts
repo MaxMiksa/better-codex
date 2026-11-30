@@ -174,5 +174,6 @@ declare global {
     };
   };
   function allowedRoot(value: unknown, roots: { home?: string; codexHome?: string }): string | null;
+  function windowsPath(value: unknown): string | null;
   function windowsName(value: unknown): boolean;
 }

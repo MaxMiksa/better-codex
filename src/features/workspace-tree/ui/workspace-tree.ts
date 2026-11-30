@@ -3,6 +3,7 @@ import { createWorkspaceActions } from './workspace-actions';
 import {
   createWorkspaceDirectories,
   createWorkspaceTransport,
+  workspacePathState,
   type WorkspaceDirectoriesController,
   type WorkspaceTransport,
 } from './workspace-directories';
@@ -73,6 +74,7 @@ const RIGHT_PANEL = '[data-app-shell-focus-area="right-panel"]';
 const SIDEBAR_ROW = '[data-app-action-sidebar-thread-id]';
 const SIDEBAR_PROJECT_ID = 'data-app-action-sidebar-project-id';
 const SIDEBAR_PROJECT_LABEL = 'data-app-action-sidebar-project-label';
+const SIDEBAR_PROJECT_ROW = '[data-app-action-sidebar-project-row]';
 const ID_PATTERN = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const EXCLUDED = '[inert],[aria-hidden="true"]';
 const PERSISTENT_BLOCK =
@@ -210,12 +212,19 @@ function installWorkspaceTree(): void {
     b: { root?: string | null; key?: string | null } | null | undefined,
   ) => Boolean(a?.root && b?.root && a.key === b.key && a.root.toLowerCase() === b.root.toLowerCase());
 
-  function mountedComposer(node: Element | null): any {
+  function mountedFiber(node: Element | null): any {
     const key = node && Object.keys(node).find((k) => k.startsWith('__reactFiber$'));
-    const fiber = key ? (node as unknown as Record<string, any>)[key] : null;
+    const host = node as unknown as Record<string, any> | null;
+    const fiber = key ? host?.[key] : null;
     if (!fiber) return null;
+    // The DOM's committed host props disambiguate the two fiber branches.
+    const props = host?.[key!.replace('__reactFiber$', '__reactProps$')];
+    if (props) {
+      if (fiber.stateNode === node && fiber.memoizedProps === props) return fiber;
+      if (fiber.alternate?.stateNode === node && fiber.alternate.memoizedProps === props) return fiber.alternate;
+    }
     let root = fiber;
-    for (let i = 0; root.return && i < 220; i++) root = root.return;
+    for (let i = 0; root.return && i < 512; i++) root = root.return;
     if (root.stateNode?.current === root) return fiber;
     return root.alternate && root.stateNode?.current === root.alternate ? fiber.alternate : null;
   }
@@ -241,29 +250,74 @@ function installWorkspaceTree(): void {
     if (!fiber || !projectId) return null;
     let root: string | null = null;
     let execution: string | null = null;
+    for (const props of composerProps(fiber)) {
+      if (props?.composerMode !== 'local') continue;
+      if (props.hostId === 'local' && props.conversationId === id && Array.isArray(props.roots) && props.roots.length === 1) {
+        const next = localRoot(props.roots[0]);
+        if (!next || (root && root.toLowerCase() !== next.toLowerCase())) return null;
+        root = next;
+      }
+      if (props.currentLocalExecutionHostId === 'local') {
+        const next = localRoot(props.currentLocalExecutionCwd);
+        if (!next || (execution && execution.toLowerCase() !== next.toLowerCase())) return null;
+        execution = next;
+      }
+    }
+    return root && execution && root.toLowerCase() === execution.toLowerCase()
+      ? { root, key: 'project:' + projectId, projectId }
+      : null;
+  }
+
+  function* composerProps(fiber: any): Generator<any> {
+    if (!fiber) return;
     const stack = [fiber.child];
     for (let i = 0; stack.length && i < 300; i++) {
       const node = stack.pop();
       if (!node) continue;
-      const props = node.memoizedProps;
-      if (props?.composerMode === 'local') {
-        if (props.hostId === 'local' && props.conversationId === id && Array.isArray(props.roots) && props.roots.length === 1) {
-          const next = localRoot(props.roots[0]);
-          if (!next || (root && root.toLowerCase() !== next.toLowerCase())) return null;
-          root = next;
-        }
-        if (props.currentLocalExecutionHostId === 'local') {
-          const next = localRoot(props.currentLocalExecutionCwd);
-          if (!next || (execution && execution.toLowerCase() !== next.toLowerCase())) return null;
-          execution = next;
-        }
-      }
+      yield node.memoizedProps;
       if (node.sibling) stack.push(node.sibling);
       if (node.child) stack.push(node.child);
     }
-    return root && execution && root.toLowerCase() === execution.toLowerCase()
-      ? { root, key: `project:${projectId}`, projectId }
-      : null;
+  }
+
+  // Legacy sidebar projects may have IDs the App Server doesn't know. Use
+  // exact local thread membership from the committed group, never its label
+  // or whichever project is currently highlighted in the sidebar.
+  function movedProject(scope: LayoutScope, cwd: string, knownId: string | null) {
+    if (!scope.id) return null;
+    const old = cwd.toLowerCase();
+    const codexHome = windowsPath(bcTreeRoots.codexHome)?.toLowerCase();
+    if (old.includes('\\.codex\\worktrees\\') || (codexHome && old.startsWith(codexHome + '\\worktrees\\'))) {
+      return null;
+    }
+    for (const props of composerProps(mountedFiber(scope.composer))) {
+      if (props?.composerMode === 'worktree') return null;
+    }
+    const key = 'local:' + scope.id;
+    let match: { id: string; root: string } | null = null;
+    for (const row of document.querySelectorAll(SIDEBAR_PROJECT_ROW)) {
+      const id = row.getAttribute(SIDEBAR_PROJECT_ID);
+      if (!id || !ID_PATTERN.test(id)) continue;
+      for (let node = mountedFiber(row), i = 0; node && i < 40; node = node.return, i++) {
+        const group = node.memoizedProps?.group;
+        if (group?.projectId !== id || !Array.isArray(group.threadKeys) || !group.threadKeys.includes(key)) {
+          continue;
+        }
+        if (group.projectKind !== 'local' || group.isCodexWorktree !== false ||
+            !Array.isArray(group.rootPaths) || group.rootPaths.length !== 1) return null;
+        const root = localRoot(group.rootPaths[0]);
+        const path = root?.toLowerCase();
+        if (!root || !path || path === old || path.startsWith(old + '\\') || old.startsWith(path + '\\')) {
+          return null;
+        }
+        const groupId = id.toLowerCase();
+        if ((knownId && knownId !== groupId) ||
+            (match && (match.id !== groupId || match.root.toLowerCase() !== path))) return null;
+        match = { id: groupId, root };
+        break;
+      }
+    }
+    return match;
   }
 
   function registeredProject(root: string, projects: any[]): any {
@@ -431,7 +485,7 @@ function installWorkspaceTree(): void {
       if (!enabled || binding !== context || context.pending) return false;
       const scope = layout();
       if (!scope || !sameScope(context.scope, scope)) return false;
-      const fiber = mountedComposer(scope.composer);
+      const fiber = mountedFiber(scope.composer);
       const projectId = selectedLocalProject(fiber);
       return (
         context.projectSelection === projectId &&
@@ -985,13 +1039,31 @@ function installWorkspaceTree(): void {
         return;
       }
       const thread = result?.thread;
-      const root = thread?.id === scope.id ? localRoot(thread.cwd) : null;
+      let root = thread?.id === scope.id ? localRoot(thread.cwd) : null;
       if (root) {
-        const fiber = mountedComposer(scope.composer);
+        const fiber = mountedFiber(scope.composer);
         context.projectSelection = selectedLocalProject(fiber);
-        explicitId =
-          context.projectSelection ??
-          (ID_PATTERN.test(thread.projectId ?? '') ? thread.projectId.toLowerCase() : null);
+        const threadProjectId = ID_PATTERN.test(thread.projectId ?? '') ? thread.projectId.toLowerCase() : null;
+        explicitId = context.projectSelection ?? threadProjectId;
+        const move = movedProject(scope, root, threadProjectId);
+        if (move && await workspacePathState(transport, root) === 'missing' && valid() &&
+            await workspacePathState(transport, move.root) === 'directory' && valid()) {
+          // The sidebar can change while the metadata requests are in flight.
+          const latest = movedProject(scope, root, threadProjectId);
+          if (latest?.id === move.id && latest.root.toLowerCase() === move.root.toLowerCase()) {
+            const oldKey = 'root:' + root.toLowerCase();
+            if (remembered(oldKey)) {
+              remember('project:' + move.id, true);
+              remember(oldKey, false);
+            }
+            root = move.root;
+            explicitId = move.id;
+          }
+        }
+        if (!valid()) {
+          transport.close();
+          return;
+        }
         let registered: { id: string; name: string } | null = null;
         if (!explicitId) {
           try {
@@ -1047,7 +1119,7 @@ function installWorkspaceTree(): void {
       return null;
     }
     const unchanged = sameScope(binding?.scope, scope);
-    const fiber = mountedComposer(scope.composer);
+    const fiber = mountedFiber(scope.composer);
     const projectSelection = selectedLocalProject(fiber);
     const projectChanged = unchanged && projectSelection !== binding!.projectSelection;
     const hint =
