@@ -41,6 +41,8 @@ async function waitFor(predicate,timeout=3000){
   assert.throws(()=>rename.normalizeTitle('feat: 这是一个超过二十四个字符的非常非常长的标题内容'),error=>error.code==='too-long');
   check('overlong-title-is-rejected',true);
   check('fenced-json-title',rename.parseTitleResponse('```json\n{"title":"feat：AI 重命名"}\n```')==='feat：AI 重命名');
+  assert.throws(()=>rename.parseTitleResponse(JSON.stringify({title:'bug: '+'字'.repeat(21)})),{code:'too-long'});
+  check('structured-title-keeps-its-validation-error',true);
   check('configured-title-length-includes-only-one-separator',Array.from(rename.normalizeTitle('feat: '+'字'.repeat(19))).length===24);
   const prompt=rename.titlePrompt('测试正文');
   check('prompt-and-examples-use-chinese-separator',prompt.includes('{"title":"类型：描述"}')&&
@@ -130,6 +132,20 @@ async function waitFor(predicate,timeout=3000){
   check('older-untagged-messages-can-start-another-round',transcript.formatTranscript([
     {role:'user',text:'第一条'},{role:'assistant',text:'答复'},{role:'user',text:'下一条'}
   ]).endsWith('【第 2 轮】\n【用户消息 1】\n下一条'));
+  const retryPrompts=[];
+  const retryTitle=await rename.generateTitle([{role:'user',text:'修复测试程序启动'}],{call:async prompt=>{
+    retryPrompts.push(prompt);
+    return retryPrompts.length===1?'未采用标题格式的回答':'{"title":"bug：测试程序启动"}';
+  }});
+  check('invalid-title-is-retried-without-echoing-model-output',retryTitle==='bug：测试程序启动'&&retryPrompts.length===2&&
+    retryPrompts[1].includes('上次返回的标题未通过校验')&&!retryPrompts[1].includes('未采用标题格式的回答')&&
+    retryPrompts[0].split('<session>')[1]===retryPrompts[1].split('<session>')[1]);
+  let invalidAttempts=0;
+  await assert.rejects(rename.generateTitle([{role:'user',text:'修复测试程序启动'}],{call:async()=>{
+    invalidAttempts++;
+    return '{"title":"bug: English only"}';
+  }}),{code:'language'});
+  check('invalid-title-retries-only-once',invalidAttempts===2);
 
   const longText=Array.from({length:9000},(_,index)=>`section-${index} 会话内容`).join('\n');
   const longMessages=[{role:'user',text:longText},{role:'assistant',text:'结果已确认。无需发送的后续正文。'}];
@@ -208,12 +224,15 @@ async function waitFor(predicate,timeout=3000){
     requestedCatalogs.length===2&&String(requestedCatalogs[1])===fourth&&projectSaves.length===2&&
     projectSaves.find(save=>save.threadId===id)?.expected.name==='half: width'&&
     finalBatch.phase==='success'&&finalBatch.finished===4&&finalBatch.renamed===2&&finalBatch.skipped===3&&finalBatch.failed===0);
+  assert.deepEqual(states.at(-1).status.skipReasons,{unresolved:1,'not-eligible':1,'catalog-changed':1});
+  check('batch-records-only-aggregate-skip-causes-in-status',!Object.hasOwn(finalBatch,'skipReasons'));
   await project.close();
 
   applied=[];states=[];
-  const failed=makeManager({callFactory:()=>({run:async()=>{throw new Error('model');},cancel(){}})});
+  let modelCalls=0;
+  const failed=makeManager({callFactory:()=>({run:async()=>{modelCalls++;throw new Error('model');},cancel(){}})});
   await failed.start({requestId:'failed',threadId:id},onState);
-  check('manager-keeps-original-title-on-model-failure',applied.length===0&&states.at(-1).status.reason==='model');
+  check('manager-keeps-original-title-on-model-failure-without-retrying',applied.length===0&&modelCalls===1&&states.at(-1).status.reason==='model');
   failed.close();
 
   let modelStarted=false;
@@ -236,7 +255,8 @@ async function waitFor(predicate,timeout=3000){
 
   function childFixture(code){
     const fixture={closed:false};
-    fixture.launch=(_executable,_args,options)=>{
+    fixture.launch=(_executable,args,options)=>{
+      fixture.args=args;
       fixture.child=spawn(process.execPath,['-e',code],options);
       fixture.child.once('close',()=>{fixture.closed=true;});
       return fixture.child;
@@ -247,6 +267,9 @@ async function waitFor(predicate,timeout=3000){
   const modelReply=childFixture(`console.log(JSON.stringify({type:'item.completed',item:{type:'agent_message',text:'fixture title'}}))`);
   const luna=options=>rename.createLunaClient({executable:'codex.exe',codexHome:'fixture',...options});
   check('model-child-exits-before-returning-the-title',await luna(modelReply).run('fixture')==='fixture title'&&modelReply.closed);
+  const schemaArg=modelReply.args.indexOf('--output-schema');
+  check('model-child-uses-a-static-title-schema',schemaArg>=0&&
+    JSON.parse(fs.readFileSync(modelReply.args[schemaArg+1],'utf8')).required.join()==='title');
   for(const [reason,signalChild] of [
     ['timeout',()=>{}],
     ['cancelled',client=>client.cancel()],
