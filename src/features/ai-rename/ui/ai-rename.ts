@@ -3,20 +3,36 @@ import styles from './ai-rename.css';
 
 interface RenameJobRequest {
   requestId: string;
-  createdAt: number;
+  runId: string;
   kind?: 'project';
   threadId?: string;
   generation?: number;
   projectId?: string;
-  threadIds?: string[];
-  unresolved?: number;
   [key: string]: unknown;
 }
 
 interface RenameJob {
   sent: boolean;
   request: RenameJobRequest;
+  scope?: ProjectScope;
   timeout?: ReturnType<typeof setTimeout>;
+}
+
+interface RenameProgress {
+  runId: string;
+  revision: number;
+  phase: 'running' | 'success' | 'failed';
+  total: number;
+  finished: number;
+  renamed: number;
+  skipped: number;
+  failed: number;
+  project: boolean;
+  projectErrors: number;
+  unresolved: number;
+  acknowledged: string[];
+  reason?: string;
+  title?: string;
 }
 
 interface ProjectScope {
@@ -51,10 +67,13 @@ const FALLBACK_MESSAGES: Record<string, string> = {
   unconfirmed: '未能确认新标题是否已保存',
   batchAction: '批量 AI 重命名',
   batchChecking: '正在检查项目聊天…',
-  batchProgress: '批量 AI 重命名：{finished}/{total}',
-  batchNone: '当前项目没有需要重命名的聊天',
+  queueProgress: 'AI 重命名：{finished}/{total}',
+  queueAdding: '正在添加…',
+  batchNone: '没有需要重命名的聊天',
   batchDone: '已重命名 {renamed} 个，跳过 {skipped} 个，失败 {failed} 个',
-  batchUnavailable: '无法核实项目聊天，已停止批量重命名',
+  projectErrors: '{count} 个项目未能加入',
+  unresolved: '{count} 条聊天未能确认',
+  deliveryErrors: '{count} 个请求未能确认',
 };
 
 const SPARKLE_SVG =
@@ -112,7 +131,9 @@ function installAiRename(): void {
   const jobs = new Map<string, RenameJob>();
   const menuItems = new WeakMap<Element, MenuEntryRecord>();
   let timer: ReturnType<typeof setTimeout> | 0 = 0;
-  let projectResolving = false;
+  let runId: string | null = null;
+  let progress: RenameProgress | null = null;
+  let deliveryErrors = 0;
   let disposed = false;
 
   function position(): void {
@@ -133,17 +154,18 @@ function installAiRename(): void {
     if (timer) clearTimeout(timer);
     timer = 0;
     host.hidden = false;
-    host.dataset.state = kind;
-    mark.innerHTML = kind === 'running' ? SPINNER_SVG : SPARKLE_SVG;
-    mark.toggleAttribute('data-spin', kind === 'running');
-    text.textContent = message;
+    if (host.dataset.state !== kind) {
+      host.dataset.state = kind;
+      mark.innerHTML = kind === 'running' ? SPINNER_SVG : SPARKLE_SVG;
+      mark.toggleAttribute('data-spin', kind === 'running');
+    }
+    if (text.textContent !== message) text.textContent = message;
     position();
     if (kind !== 'running') {
       timer = setTimeout(
         () => {
           timer = 0;
-          if (jobs.size) show('running', t('aiRename.running'));
-          else host.hidden = true;
+          host.hidden = true;
         },
         kind === 'success' ? 4200 : 5200,
       );
@@ -154,30 +176,18 @@ function installAiRename(): void {
     return Boolean(window.__codexComposerHud?.snapshot?.().id);
   }
 
-  function arm(job: RenameJob): void {
-    clearTimeout(job.timeout);
-    job.timeout = setTimeout(
-      () =>
-        state({
-          requestId: job.request.requestId,
-          phase: 'failed',
-          reason:
-            job.request.kind === 'project'
-              ? 'project-catalog'
-              : job.sent
-                ? 'title-not-confirmed'
-                : 'failed',
-        }),
-      180000,
-    );
-  }
-
-  function enqueue(data: Omit<RenameJobRequest, 'requestId' | 'createdAt'>, message: string): boolean {
-    const id = `ai-rename:${Date.now()}:${Math.random().toString(36).slice(2)}`;
-    const job: RenameJob = { sent: false, request: { ...data, requestId: id, createdAt: Date.now() } };
+  function enqueue(data: Omit<RenameJobRequest, 'requestId' | 'runId'>, scope?: ProjectScope): boolean {
+    const id = crypto.randomUUID?.() ?? `rename:${Date.now()}:${Math.random().toString(36).slice(2)}`;
+    runId ??= id;
+    const job: RenameJob = { sent: false, request: { ...data, requestId: id, runId }, scope };
     jobs.set(id, job);
-    arm(job);
-    show('running', message);
+    // This only bounds admission, not the time a job can spend waiting in the queue.
+    job.timeout = setTimeout(() => {
+      if (!jobs.delete(id)) return;
+      deliveryErrors++;
+      renderProgress();
+    }, 60_000);
+    renderProgress();
     try {
       window.__betterCodexRequestAiRename?.(id);
     } catch {
@@ -187,19 +197,15 @@ function installAiRename(): void {
   }
 
   function requestFor(snapshot?: { id?: string | null; generation?: number } | null): boolean {
-    if (typeof snapshot?.id !== 'string' || !snapshot.id) {
-      show('failed', t('aiRename.noChat'));
+    if (typeof snapshot?.id !== 'string' || !UUID_RE.test(snapshot.id)) {
+      if (!runId) show('failed', t('aiRename.noChat'));
       return false;
     }
     const threadKey = snapshot.id.toLowerCase();
     if ([...jobs.values()].some((job) => job.request.threadId?.toLowerCase() === threadKey)) {
-      show('failed', t('aiRename.busy'));
       return false;
     }
-    return enqueue(
-      { threadId: snapshot.id, generation: snapshot.generation },
-      t('aiRename.running'),
-    );
+    return enqueue({ threadId: snapshot.id, generation: snapshot.generation });
   }
 
   function request(): boolean {
@@ -215,39 +221,40 @@ function installAiRename(): void {
   }
 
   function state(value?: Record<string, any>): void {
-    const job = jobs.get(value?.requestId);
-    if (!job) return;
-    if (job.request.kind === 'project' && value?.phase === 'running') {
-      arm(job);
-      show('running', value.total ? t('aiRename.batchProgress', value) : t('aiRename.batchChecking'));
-      return;
+    if (!value || !runId || value.runId !== runId || !Array.isArray(value.acknowledged) ||
+      !Number.isSafeInteger(value.revision) || value.revision <= (progress?.revision ?? 0)) return;
+    progress = value as RenameProgress;
+    for (const id of progress.acknowledged) {
+      clearTimeout(jobs.get(id)?.timeout);
+      jobs.delete(id);
     }
-    if (!['success', 'failed'].includes(value?.phase)) return;
+    renderProgress();
+  }
 
-    clearTimeout(job.timeout);
-    jobs.delete(value!.requestId);
-
-    if (job.request.kind === 'project') {
-      if (value!.phase === 'success') {
-        show(
-          'success',
-          value!.total || value!.skipped ? t('aiRename.batchDone', value) : t('aiRename.batchNone'),
-        );
-      } else if (value!.reason === 'busy') {
-        show('failed', t('aiRename.busy'));
-      } else {
-        show(
-          'failed',
-          t('aiRename.batchUnavailable') +
-            (value!.finished ? ` · ${t('aiRename.batchDone', value)}` : ''),
-        );
+  function renderProgress(): void {
+    const latest = progress;
+    if (jobs.size || latest?.phase === 'running') {
+      let message = t([...jobs.values()].some(job => job.scope) ? 'aiRename.batchChecking' : 'aiRename.running');
+      if (latest?.total) {
+        message = t('aiRename.queueProgress', { finished: latest.finished, total: latest.total });
+        if (jobs.size) message += ` · ${t('aiRename.queueAdding')}`;
       }
+      show('running', message);
       return;
     }
-
-    if (value!.phase === 'success') {
-      show('success', t('aiRename.success', { title: value!.title || '' }));
-    } else {
+    runId = null;
+    progress = null;
+    const errors = deliveryErrors;
+    deliveryErrors = 0;
+    if (!latest) {
+      show('failed', t('aiRename.deliveryErrors', { count: errors }));
+      return;
+    }
+    if (!latest.project && latest.total === 1 && !errors) {
+      if (latest.renamed) {
+        show('success', t('aiRename.success', { title: latest.title || '' }));
+        return;
+      }
       const reasonMap: Record<string, string> = {
         'transcript-unavailable': 'aiRename.unavailable',
         'transcript-changed': 'aiRename.changing',
@@ -255,7 +262,17 @@ function installAiRename(): void {
         busy: 'aiRename.busy',
         'title-not-confirmed': 'aiRename.unconfirmed',
       };
-      show('failed', t(reasonMap[value!.reason] ?? 'aiRename.failed'));
+      show('failed', t(reasonMap[latest.reason ?? ''] ?? 'aiRename.failed'));
+    } else {
+      const notes: string[] = [];
+      if (latest.total) notes.push(t('aiRename.batchDone', {
+        renamed: latest.renamed, skipped: latest.skipped, failed: latest.failed,
+      }));
+      if (latest.projectErrors) notes.push(t('aiRename.projectErrors', { count: latest.projectErrors }));
+      if (latest.unresolved) notes.push(t('aiRename.unresolved', { count: latest.unresolved }));
+      if (errors) notes.push(t('aiRename.deliveryErrors', { count: errors }));
+      show(latest.phase === 'failed' || errors ? 'failed' : 'success',
+        notes.join(' · ') || t('aiRename.batchNone'));
     }
   }
 
@@ -356,65 +373,54 @@ function installAiRename(): void {
     return ids.size === 1 ? (ids.values().next().value ?? null) : null;
   }
 
-  async function requestProject(scope: ProjectScope): Promise<void> {
-    if (projectResolving || [...jobs.values()].some((job) => job.request.kind === 'project')) {
-      show('failed', t('aiRename.busy'));
-      return;
-    }
-    projectResolving = true;
-    show('running', t('aiRename.batchChecking'));
-    try {
-      const keys = [
-        ...new Set(scope.keys.filter((k) => typeof k === 'string' && k.startsWith('local:'))),
-      ];
-      const aliases = new Set(keys.filter((k) => k.startsWith('local:client-new-thread:')));
-      const bindings = aliases.size ? await readClientBindings() : null;
-      if (disposed) return;
+  async function projectTargets(id: string): Promise<{ threadIds: string[]; unresolved: number } | null> {
+    const scope = jobs.get(id)?.scope;
+    if (!scope) return null;
+    const keys = [
+      ...new Set(scope.keys.filter((k) => typeof k === 'string' && k.startsWith('local:'))),
+    ];
+    const aliases = new Set(keys.filter((k) => k.startsWith('local:client-new-thread:')));
+    const bindings = aliases.size ? await readClientBindings() : null;
+    if (disposed) return null;
 
-      const mounted = new Map<string, Set<string>>();
-      for (const row of aliases.size ? document.querySelectorAll(ROW_SELECTOR) : []) {
-        const key = row.getAttribute('data-app-action-sidebar-thread-id') ?? '';
-        if (!aliases.has(key)) continue;
-        const id = sidebarThreadId(row);
-        if (id) {
-          if (!mounted.has(key)) mounted.set(key, new Set());
-          mounted.get(key)!.add(id);
-        }
+    const mounted = new Map<string, Set<string>>();
+    for (const row of aliases.size ? document.querySelectorAll(ROW_SELECTOR) : []) {
+      const key = row.getAttribute('data-app-action-sidebar-thread-id') ?? '';
+      if (!aliases.has(key)) continue;
+      const id = sidebarThreadId(row);
+      if (id) {
+        if (!mounted.has(key)) mounted.set(key, new Set());
+        mounted.get(key)!.add(id);
       }
-
-      const ids = new Set<string>();
-      let unresolved = 0;
-      for (const key of keys) {
-        const raw = key.slice(6);
-        if (UUID_RE.test(raw)) {
-          ids.add(raw.toLowerCase());
-          continue;
-        }
-        const alias = raw.slice('client-new-thread:'.length);
-        if (!raw.startsWith('client-new-thread:') || !UUID_RE.test(alias)) {
-          unresolved++;
-          continue;
-        }
-        const mapped = bindings && Object.hasOwn(bindings, raw) ? bindings[raw] : null;
-        const candidates = new Set(mounted.get(key));
-        if (
-          typeof mapped === 'string' &&
-          UUID_RE.test(mapped) &&
-          mapped.toLowerCase() !== alias.toLowerCase()
-        ) {
-          candidates.add(mapped.toLowerCase());
-        }
-        if (candidates.size === 1) ids.add([...candidates][0]);
-        else unresolved++;
-      }
-
-      enqueue(
-        { kind: 'project', projectId: scope.id, threadIds: [...ids], unresolved },
-        t('aiRename.batchChecking'),
-      );
-    } finally {
-      projectResolving = false;
     }
+
+    const ids = new Set<string>();
+    let unresolved = 0;
+    for (const key of keys) {
+      const raw = key.slice(6);
+      if (UUID_RE.test(raw)) {
+        ids.add(raw.toLowerCase());
+        continue;
+      }
+      const alias = raw.slice('client-new-thread:'.length);
+      if (!raw.startsWith('client-new-thread:') || !UUID_RE.test(alias)) {
+        unresolved++;
+        continue;
+      }
+      const mapped = bindings && Object.hasOwn(bindings, raw) ? bindings[raw] : null;
+      const candidates = new Set(mounted.get(key));
+      if (
+        typeof mapped === 'string' &&
+        UUID_RE.test(mapped) &&
+        mapped.toLowerCase() !== alias.toLowerCase()
+      ) {
+        candidates.add(mapped.toLowerCase());
+      }
+      if (candidates.size === 1) ids.add([...candidates][0]);
+      else unresolved++;
+    }
+
+    return { threadIds: [...ids], unresolved };
   }
 
   function uniqueTriggerRow(branch: ReactFiber | null | undefined): HTMLElement | null {
@@ -542,9 +548,7 @@ function installAiRename(): void {
       if (project && row) {
         const scope = projectScope(row);
         if (scope?.id !== id) return;
-        requestProject(scope).catch(() => {
-          if (!disposed) show('failed', t('aiRename.batchUnavailable'));
-        });
+        enqueue({ kind: 'project', projectId: scope.id }, scope);
       } else if (row) {
         if (sidebarThreadId(row) !== id) return;
         requestFor({ id });
@@ -634,11 +638,12 @@ function installAiRename(): void {
   window.__codexAiRename = {
     request,
     pull,
+    projectTargets,
     state,
     available,
     remove,
     snapshot: () => ({
-      busy: projectResolving || jobs.size > 0,
+      busy: runId !== null,
       visible: !host.hidden,
       text: text.textContent,
     }),

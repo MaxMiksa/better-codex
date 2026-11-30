@@ -2,7 +2,7 @@
 "use strict";
 (() => {
   // src/features/ai-rename/ui/ai-rename.css
-  var ai_rename_default = "[data-bc-ai-rename-root] {\n  position: fixed;\n  z-index: 2147483002;\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  max-width: min(440px, calc(100vw - 24px));\n  min-height: 36px;\n  padding: 7px 12px;\n  border: 1px solid color-mix(in srgb, var(--color-border-primary, #ffffff24) 88%, transparent);\n  border-radius: 12px;\n  background: color-mix(in srgb, var(--color-background-elevated, #2b2b2b) 94%, transparent);\n  color: var(--color-text-primary, var(--color-text, currentColor));\n  box-shadow: 0 12px 34px #0006;\n  font: 500 13px / 1.35 var(--font-sans, 'Segoe UI', sans-serif);\n  pointer-events: none;\n  transform: translate(-50%, -100%);\n}\n\n[data-bc-ai-rename-root][hidden] {\n  display: none !important;\n}\n\n[data-bc-ai-rename-mark] {\n  display: grid;\n  place-items: center;\n  flex: 0 0 16px;\n  width: 16px;\n  height: 16px;\n  color: var(--codex-base-accent, currentColor);\n}\n\n[data-bc-ai-rename-mark] svg {\n  width: 16px;\n  height: 16px;\n}\n\n[data-bc-ai-rename-mark][data-spin] svg {\n  animation: bc-ai-rename-spin 0.9s linear infinite;\n}\n\n[data-bc-ai-rename-text] {\n  min-width: 0;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n@keyframes bc-ai-rename-spin {\n  to {\n    transform: rotate(360deg);\n  }\n}\n";
+  var ai_rename_default = "[data-bc-ai-rename-root] {\r\n  position: fixed;\r\n  z-index: 2147483002;\r\n  display: flex;\r\n  align-items: center;\r\n  gap: 8px;\r\n  max-width: min(440px, calc(100vw - 24px));\r\n  min-height: 36px;\r\n  padding: 7px 12px;\r\n  border: 1px solid color-mix(in srgb, var(--color-border-primary, #ffffff24) 88%, transparent);\r\n  border-radius: 12px;\r\n  background: color-mix(in srgb, var(--color-background-elevated, #2b2b2b) 94%, transparent);\r\n  color: var(--color-text-primary, var(--color-text, currentColor));\r\n  box-shadow: 0 12px 34px #0006;\r\n  font: 500 13px / 1.35 var(--font-sans, 'Segoe UI', sans-serif);\r\n  pointer-events: none;\r\n  transform: translate(-50%, -100%);\r\n}\r\n\r\n[data-bc-ai-rename-root][hidden] {\r\n  display: none !important;\r\n}\r\n\r\n[data-bc-ai-rename-mark] {\r\n  display: grid;\r\n  place-items: center;\r\n  flex: 0 0 16px;\r\n  width: 16px;\r\n  height: 16px;\r\n  color: var(--codex-base-accent, currentColor);\r\n}\r\n\r\n[data-bc-ai-rename-mark] svg {\r\n  width: 16px;\r\n  height: 16px;\r\n}\r\n\r\n[data-bc-ai-rename-mark][data-spin] svg {\r\n  animation: bc-ai-rename-spin 0.9s linear infinite;\r\n}\r\n\r\n[data-bc-ai-rename-text] {\r\n  min-width: 0;\r\n  overflow: hidden;\r\n  text-overflow: ellipsis;\r\n  white-space: nowrap;\r\n}\r\n\r\n@keyframes bc-ai-rename-spin {\r\n  to {\r\n    transform: rotate(360deg);\r\n  }\r\n}\r\n";
 
   // src/features/ai-rename/ui/ai-rename.ts
   var FALLBACK_MESSAGES = {
@@ -17,10 +17,13 @@
     unconfirmed: "未能确认新标题是否已保存",
     batchAction: "批量 AI 重命名",
     batchChecking: "正在检查项目聊天…",
-    batchProgress: "批量 AI 重命名：{finished}/{total}",
-    batchNone: "当前项目没有需要重命名的聊天",
+    queueProgress: "AI 重命名：{finished}/{total}",
+    queueAdding: "正在添加…",
+    batchNone: "没有需要重命名的聊天",
     batchDone: "已重命名 {renamed} 个，跳过 {skipped} 个，失败 {failed} 个",
-    batchUnavailable: "无法核实项目聊天，已停止批量重命名"
+    projectErrors: "{count} 个项目未能加入",
+    unresolved: "{count} 条聊天未能确认",
+    deliveryErrors: "{count} 个请求未能确认"
   };
   var SPARKLE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3-1.9 5.1L5 10l5.1 1.9L12 17l1.9-5.1L19 10l-5.1-1.9Z"/><path d="M5 3v4M3 5h4M19 17v4M17 19h4"/></svg>';
   var SPINNER_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.2-8.56"/></svg>';
@@ -63,7 +66,9 @@
     const jobs = /* @__PURE__ */ new Map();
     const menuItems = /* @__PURE__ */ new WeakMap();
     let timer = 0;
-    let projectResolving = false;
+    let runId = null;
+    let progress = null;
+    let deliveryErrors = 0;
     let disposed = false;
     function position() {
       const composers = [...document.querySelectorAll("[data-codex-composer-root]")].filter((el) => el.checkVisibility() && el.getBoundingClientRect().width > 0).sort((a, b) => b.getBoundingClientRect().top - a.getBoundingClientRect().top);
@@ -80,17 +85,18 @@
       if (timer) clearTimeout(timer);
       timer = 0;
       host.hidden = false;
-      host.dataset.state = kind;
-      mark.innerHTML = kind === "running" ? SPINNER_SVG : SPARKLE_SVG;
-      mark.toggleAttribute("data-spin", kind === "running");
-      text.textContent = message;
+      if (host.dataset.state !== kind) {
+        host.dataset.state = kind;
+        mark.innerHTML = kind === "running" ? SPINNER_SVG : SPARKLE_SVG;
+        mark.toggleAttribute("data-spin", kind === "running");
+      }
+      if (text.textContent !== message) text.textContent = message;
       position();
       if (kind !== "running") {
         timer = setTimeout(
           () => {
             timer = 0;
-            if (jobs.size) show("running", t("aiRename.running"));
-            else host.hidden = true;
+            host.hidden = true;
           },
           kind === "success" ? 4200 : 5200
         );
@@ -99,23 +105,17 @@
     function available() {
       return Boolean(window.__codexComposerHud?.snapshot?.().id);
     }
-    function arm(job) {
-      clearTimeout(job.timeout);
-      job.timeout = setTimeout(
-        () => state({
-          requestId: job.request.requestId,
-          phase: "failed",
-          reason: job.request.kind === "project" ? "project-catalog" : job.sent ? "title-not-confirmed" : "failed"
-        }),
-        18e4
-      );
-    }
-    function enqueue(data, message) {
-      const id = `ai-rename:${Date.now()}:${Math.random().toString(36).slice(2)}`;
-      const job = { sent: false, request: { ...data, requestId: id, createdAt: Date.now() } };
+    function enqueue(data, scope) {
+      const id = crypto.randomUUID?.() ?? `rename:${Date.now()}:${Math.random().toString(36).slice(2)}`;
+      runId ??= id;
+      const job = { sent: false, request: { ...data, requestId: id, runId }, scope };
       jobs.set(id, job);
-      arm(job);
-      show("running", message);
+      job.timeout = setTimeout(() => {
+        if (!jobs.delete(id)) return;
+        deliveryErrors++;
+        renderProgress();
+      }, 6e4);
+      renderProgress();
       try {
         window.__betterCodexRequestAiRename?.(id);
       } catch {
@@ -123,19 +123,15 @@
       return true;
     }
     function requestFor(snapshot) {
-      if (typeof snapshot?.id !== "string" || !snapshot.id) {
-        show("failed", t("aiRename.noChat"));
+      if (typeof snapshot?.id !== "string" || !UUID_RE.test(snapshot.id)) {
+        if (!runId) show("failed", t("aiRename.noChat"));
         return false;
       }
       const threadKey = snapshot.id.toLowerCase();
       if ([...jobs.values()].some((job) => job.request.threadId?.toLowerCase() === threadKey)) {
-        show("failed", t("aiRename.busy"));
         return false;
       }
-      return enqueue(
-        { threadId: snapshot.id, generation: snapshot.generation },
-        t("aiRename.running")
-      );
+      return enqueue({ threadId: snapshot.id, generation: snapshot.generation });
     }
     function request() {
       return requestFor(window.__codexComposerHud?.snapshot?.());
@@ -147,35 +143,38 @@
       return job.request;
     }
     function state(value) {
-      const job = jobs.get(value?.requestId);
-      if (!job) return;
-      if (job.request.kind === "project" && value?.phase === "running") {
-        arm(job);
-        show("running", value.total ? t("aiRename.batchProgress", value) : t("aiRename.batchChecking"));
-        return;
+      if (!value || !runId || value.runId !== runId || !Array.isArray(value.acknowledged) || !Number.isSafeInteger(value.revision) || value.revision <= (progress?.revision ?? 0)) return;
+      progress = value;
+      for (const id of progress.acknowledged) {
+        clearTimeout(jobs.get(id)?.timeout);
+        jobs.delete(id);
       }
-      if (!["success", "failed"].includes(value?.phase)) return;
-      clearTimeout(job.timeout);
-      jobs.delete(value.requestId);
-      if (job.request.kind === "project") {
-        if (value.phase === "success") {
-          show(
-            "success",
-            value.total || value.skipped ? t("aiRename.batchDone", value) : t("aiRename.batchNone")
-          );
-        } else if (value.reason === "busy") {
-          show("failed", t("aiRename.busy"));
-        } else {
-          show(
-            "failed",
-            t("aiRename.batchUnavailable") + (value.finished ? ` · ${t("aiRename.batchDone", value)}` : "")
-          );
+      renderProgress();
+    }
+    function renderProgress() {
+      const latest = progress;
+      if (jobs.size || latest?.phase === "running") {
+        let message = t([...jobs.values()].some((job) => job.scope) ? "aiRename.batchChecking" : "aiRename.running");
+        if (latest?.total) {
+          message = t("aiRename.queueProgress", { finished: latest.finished, total: latest.total });
+          if (jobs.size) message += ` · ${t("aiRename.queueAdding")}`;
         }
+        show("running", message);
         return;
       }
-      if (value.phase === "success") {
-        show("success", t("aiRename.success", { title: value.title || "" }));
-      } else {
+      runId = null;
+      progress = null;
+      const errors = deliveryErrors;
+      deliveryErrors = 0;
+      if (!latest) {
+        show("failed", t("aiRename.deliveryErrors", { count: errors }));
+        return;
+      }
+      if (!latest.project && latest.total === 1 && !errors) {
+        if (latest.renamed) {
+          show("success", t("aiRename.success", { title: latest.title || "" }));
+          return;
+        }
         const reasonMap = {
           "transcript-unavailable": "aiRename.unavailable",
           "transcript-changed": "aiRename.changing",
@@ -183,7 +182,21 @@
           busy: "aiRename.busy",
           "title-not-confirmed": "aiRename.unconfirmed"
         };
-        show("failed", t(reasonMap[value.reason] ?? "aiRename.failed"));
+        show("failed", t(reasonMap[latest.reason ?? ""] ?? "aiRename.failed"));
+      } else {
+        const notes = [];
+        if (latest.total) notes.push(t("aiRename.batchDone", {
+          renamed: latest.renamed,
+          skipped: latest.skipped,
+          failed: latest.failed
+        }));
+        if (latest.projectErrors) notes.push(t("aiRename.projectErrors", { count: latest.projectErrors }));
+        if (latest.unresolved) notes.push(t("aiRename.unresolved", { count: latest.unresolved }));
+        if (errors) notes.push(t("aiRename.deliveryErrors", { count: errors }));
+        show(
+          latest.phase === "failed" || errors ? "failed" : "success",
+          notes.join(" · ") || t("aiRename.batchNone")
+        );
       }
     }
     const menuEntriesFor = (menu) => [...menu.querySelectorAll(MENU_ENTRIES_SELECTOR)].filter(
@@ -254,58 +267,47 @@
       }
       return ids.size === 1 ? ids.values().next().value ?? null : null;
     }
-    async function requestProject(scope) {
-      if (projectResolving || [...jobs.values()].some((job) => job.request.kind === "project")) {
-        show("failed", t("aiRename.busy"));
-        return;
-      }
-      projectResolving = true;
-      show("running", t("aiRename.batchChecking"));
-      try {
-        const keys = [
-          ...new Set(scope.keys.filter((k) => typeof k === "string" && k.startsWith("local:")))
-        ];
-        const aliases = new Set(keys.filter((k) => k.startsWith("local:client-new-thread:")));
-        const bindings = aliases.size ? await readClientBindings() : null;
-        if (disposed) return;
-        const mounted = /* @__PURE__ */ new Map();
-        for (const row of aliases.size ? document.querySelectorAll(ROW_SELECTOR) : []) {
-          const key = row.getAttribute("data-app-action-sidebar-thread-id") ?? "";
-          if (!aliases.has(key)) continue;
-          const id = sidebarThreadId(row);
-          if (id) {
-            if (!mounted.has(key)) mounted.set(key, /* @__PURE__ */ new Set());
-            mounted.get(key).add(id);
-          }
+    async function projectTargets(id) {
+      const scope = jobs.get(id)?.scope;
+      if (!scope) return null;
+      const keys = [
+        ...new Set(scope.keys.filter((k) => typeof k === "string" && k.startsWith("local:")))
+      ];
+      const aliases = new Set(keys.filter((k) => k.startsWith("local:client-new-thread:")));
+      const bindings = aliases.size ? await readClientBindings() : null;
+      if (disposed) return null;
+      const mounted = /* @__PURE__ */ new Map();
+      for (const row of aliases.size ? document.querySelectorAll(ROW_SELECTOR) : []) {
+        const key = row.getAttribute("data-app-action-sidebar-thread-id") ?? "";
+        if (!aliases.has(key)) continue;
+        const id2 = sidebarThreadId(row);
+        if (id2) {
+          if (!mounted.has(key)) mounted.set(key, /* @__PURE__ */ new Set());
+          mounted.get(key).add(id2);
         }
-        const ids = /* @__PURE__ */ new Set();
-        let unresolved = 0;
-        for (const key of keys) {
-          const raw = key.slice(6);
-          if (UUID_RE.test(raw)) {
-            ids.add(raw.toLowerCase());
-            continue;
-          }
-          const alias = raw.slice("client-new-thread:".length);
-          if (!raw.startsWith("client-new-thread:") || !UUID_RE.test(alias)) {
-            unresolved++;
-            continue;
-          }
-          const mapped = bindings && Object.hasOwn(bindings, raw) ? bindings[raw] : null;
-          const candidates = new Set(mounted.get(key));
-          if (typeof mapped === "string" && UUID_RE.test(mapped) && mapped.toLowerCase() !== alias.toLowerCase()) {
-            candidates.add(mapped.toLowerCase());
-          }
-          if (candidates.size === 1) ids.add([...candidates][0]);
-          else unresolved++;
-        }
-        enqueue(
-          { kind: "project", projectId: scope.id, threadIds: [...ids], unresolved },
-          t("aiRename.batchChecking")
-        );
-      } finally {
-        projectResolving = false;
       }
+      const ids = /* @__PURE__ */ new Set();
+      let unresolved = 0;
+      for (const key of keys) {
+        const raw = key.slice(6);
+        if (UUID_RE.test(raw)) {
+          ids.add(raw.toLowerCase());
+          continue;
+        }
+        const alias = raw.slice("client-new-thread:".length);
+        if (!raw.startsWith("client-new-thread:") || !UUID_RE.test(alias)) {
+          unresolved++;
+          continue;
+        }
+        const mapped = bindings && Object.hasOwn(bindings, raw) ? bindings[raw] : null;
+        const candidates = new Set(mounted.get(key));
+        if (typeof mapped === "string" && UUID_RE.test(mapped) && mapped.toLowerCase() !== alias.toLowerCase()) {
+          candidates.add(mapped.toLowerCase());
+        }
+        if (candidates.size === 1) ids.add([...candidates][0]);
+        else unresolved++;
+      }
+      return { threadIds: [...ids], unresolved };
     }
     function uniqueTriggerRow(branch) {
       const stack = branch ? [branch] : [];
@@ -400,9 +402,7 @@
         if (project && row) {
           const scope = projectScope(row);
           if (scope?.id !== id) return;
-          requestProject(scope).catch(() => {
-            if (!disposed) show("failed", t("aiRename.batchUnavailable"));
-          });
+          enqueue({ kind: "project", projectId: scope.id }, scope);
         } else if (row) {
           if (sidebarThreadId(row) !== id) return;
           requestFor({ id });
@@ -479,11 +479,12 @@
     window.__codexAiRename = {
       request,
       pull,
+      projectTargets,
       state,
       available,
       remove,
       snapshot: () => ({
-        busy: projectResolving || jobs.size > 0,
+        busy: runId !== null,
         visible: !host.hidden,
         text: text.textContent
       })

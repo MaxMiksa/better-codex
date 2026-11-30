@@ -28,12 +28,13 @@ const features=[
   {key:'aiRename',entry:'ai-rename/ai-rename',file:'ai-rename',global:'__codexAiRename',
     load({settings,mainPage},source){
       const {createAiRenameManager}=require('../features/ai-rename/host/ai-rename.cjs');
+      const {createRenameQueue}=require('../features/ai-rename/host/rename-queue.cjs');
       const {listDesktopRenameTargets,setDesktopThreadTitle,setThreadTitle}=require('../features/ai-rename/host/thread-title-api.cjs');
-      const manager=createAiRenameManager({settings,applyTitle:async options=>{
+      const worker=createAiRenameManager({settings,applyTitle:async options=>{
         const page=mainPage();
         if(!page||!await setDesktopThreadTitle(page,options))await setThreadTitle(options);
       }});
-      return {source,host:{manager,listDesktopRenameTargets,setDesktopThreadTitle}};
+      return {source,host:{manager:createRenameQueue(worker),listDesktopRenameTargets,setDesktopThreadTitle}};
     }},
   {key:'commands',entry:'command-menu/command-menu',file:'commands',global:'__codexCommandMenu',hostFile:'command-catalog.cjs',
     load({settings},source){

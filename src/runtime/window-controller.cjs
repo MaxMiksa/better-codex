@@ -88,7 +88,7 @@ async function runWindow({page,state,settings,store,sources,hosts,runtime,stoppi
   const active=()=>!state.stopped&&!stopping()&&!page.isClosed()&&session?.isConnected()&&isMainPageUrl(page.url());
   let session,previous,settingsSaveError=null;
   const collector=sources.hud?createCollector({settings,runtime}):null;
-  let renameStatus={phase:'idle',reason:null,updatedAt:0};
+  let renameStatus={phase:'idle',reason:null,updatedAt:0},renameNotice,deliveredRenameNotice;
   async function install(name,source,feature=false){
     if(!source)return false;
     if(!await page.evaluate(name=>Boolean(window[name]),name)){
@@ -129,26 +129,36 @@ async function runWindow({page,state,settings,store,sources,hosts,runtime,stoppi
       },{runtime:state.id,requests:[payload],entries});
     }catch{} // Navigation or a disconnected reader must not interrupt ordinary window updates.
   }
+  async function flushRenameState(){
+    const value=renameNotice;
+    if(!value||value===deliveredRenameNotice||!active())return;
+    const delivered=await page.evaluate(({runtime,value})=>{
+      if(window.__betterCodexRuntime!==runtime||!window.__codexAiRename)return false;
+      window.__codexAiRename.state?.(value);
+      return true;
+    },{runtime:state.id,value});
+    if(delivered&&renameNotice===value)deliveredRenameNotice=value;
+  }
+  function onRenameState(status,value){
+    renameStatus=status;
+    renameNotice=value;
+    flushRenameState().catch(()=>{});
+  }
   async function acceptRename(requestId){
     if(!active())return;
     const request=await page.evaluate(({runtime,requestId})=>
       window.__betterCodexRuntime===runtime?window.__codexAiRename?.pull?.(requestId):null,
     {runtime:state.id,requestId});
-    if(!request)return;
-    const onState=(status,value)=>{
-      renameStatus=status;
-      if(value.running&&!value.batch||!active())return;
-      page.evaluate(({runtime,value})=>{
-        if(window.__betterCodexRuntime===runtime)window.__codexAiRename?.state?.(value);
-      },{runtime:state.id,value}).catch(()=>{});
-    };
-    if(request.kind==='project')aiRename.startProject(request,onState,{
+    if(!request||!active())return;
+    aiRename.submit(request,onRenameState,{
+      resolveTargets:id=>page.evaluate(({runtime,id})=>
+        window.__betterCodexRuntime===runtime?window.__codexAiRename?.projectTargets?.(id):null,
+      {runtime:state.id,id}),
       listTargets:(ids,signal)=>listDesktopRenameTargets(page,ids,signal),
       saveTitle:async options=>{
         if(!await setDesktopThreadTitle(page,options))throw Error('title-api-unavailable');
       }
     });
-    else aiRename.start(request,onState);
   }
   function onRenameRequest({name,payload}){
     if(name===renameBinding&&typeof payload==='string'&&payload.length<=80)acceptRename(payload).catch(()=>{});
@@ -247,7 +257,10 @@ async function runWindow({page,state,settings,store,sources,hosts,runtime,stoppi
           if(request)await page.evaluate(value=>window.__codexComposerHud.bind(value),{...request,id:readBinding(request,path.join(settings.codexHome,'session_index.jsonl'))});
           observation=await page.evaluate(()=>window.__codexComposerHud.snapshot());
         }catch{/* Other feature updates can succeed without the statistics panel. */}
-        if(sources.aiRename)await acceptRename().catch(()=>{}); // fallback if a fast-path binding is unavailable
+        if(sources.aiRename){
+          await acceptRename().catch(()=>{}); // fallback if a fast-path binding is unavailable
+          await flushRenameState().catch(()=>{});
+        }
         if(Object.hasOwn(observation,'id')&&observation.id!==previous){
           if(write(path.join(runtime,'selection.json'),{thread_id:observation.id,title:'',binding_mode:'manual'}))previous=observation.id;
         }
@@ -271,6 +284,7 @@ async function runWindow({page,state,settings,store,sources,hosts,runtime,stoppi
     }
   }finally{
     // Each worker owns only its page, CDP session, collector and runtime directory.
+    aiRename?.release(onRenameState);
     await collector?.stop();
     if(!page.isClosed())await page.evaluate(({modules,id})=>{
       if(window.__betterCodexRuntime!==id)return;

@@ -5,6 +5,7 @@ const path=require('node:path');
 const {DatabaseSync}=require('node:sqlite');
 const {chromium}=require(process.env.HUD_PLAYWRIGHT||path.resolve(__dirname,'../../scripts/node/node_modules/playwright'));
 const rename=require('../../src/features/ai-rename/host/ai-rename.cjs');
+const {createRenameQueue}=require('../../src/features/ai-rename/host/rename-queue.cjs');
 const transcript=require('../../src/features/ai-rename/host/session-transcript.cjs');
 const commandMenu=require('../../src/generated/host/command-catalog.cjs');
 const i18nSource=require('../../src/platform/i18n/i18n.js').pageSource('zh-CN');
@@ -24,6 +25,12 @@ async function waitFor(predicate,timeout=3000){
     await new Promise(resolve=>setTimeout(resolve,20));
   }
   throw new Error('wait-timeout');
+}
+function installProgressFixture(){
+  window.reportRename=(request,changes={})=>window.__codexAiRename.state({
+    runId:request.runId,revision:1,phase:'success',total:1,finished:1,renamed:1,skipped:0,failed:0,
+    project:false,projectErrors:0,unresolved:0,acknowledged:[request.requestId],...changes
+  });
 }
 
 (async()=>{
@@ -136,20 +143,23 @@ async function waitFor(predicate,timeout=3000){
     check('history-without-a-user-or-current-thread-row-cannot-be-used',true);
 
     const prompts=[],saves=[],notices=[];
-    const cold=rename.createAiRenameManager({settings:{codexHome:root},resolveExecutable:async()=>'fixture',
+    const cold=createRenameQueue(rename.createAiRenameManager({settings:{codexHome:root},resolveExecutable:async()=>'fixture',
       callFactory:()=>({run:async prompt=>{prompts.push(prompt);return '{"title":"bug：旧聊天重命名"}';}}),
       applyTitle:async({threadId})=>saves.push(threadId)
-    });
+    }));
     try{
       const report=(_status,notice)=>notices.push(notice);
-      await cold.start({requestId:'cold-single',threadId:id},report);
-      await cold.startProject({requestId:'cold-batch',projectId:id,threadIds:[id,otherId]},report,{
+      cold.submit({runId:'cold-single',requestId:'cold-single',threadId:id},report);
+      await waitFor(()=>notices.at(-1)?.phase==='success');
+      await cold.submit({runId:'cold-batch',requestId:'cold-batch',kind:'project',projectId:id},report,{
+        resolveTargets:async()=>({threadIds:[id,otherId]}),
         listTargets:async ids=>ids.map(id=>({id,name:'old'})),
         saveTitle:async({threadId})=>saves.push(threadId)
       });
+      await waitFor(()=>notices.at(-1)?.phase==='success');
       check('single-and-batch-rename-unopened-chats-using-history',saves.join()===String([id,id])&&prompts.length===2&&
         prompts.every(prompt=>prompt.endsWith(`<session>\n${excerpt}\n</session>`))&&
-        notices.some(notice=>notice.requestId==='cold-single'&&notice.phase==='success')&&
+        notices.some(notice=>notice.runId==='cold-single'&&notice.phase==='success')&&
         notices.at(-1).renamed===1&&notices.at(-1).failed===1);
     }finally{await cold.close();}
   }finally{
@@ -237,37 +247,62 @@ async function waitFor(predicate,timeout=3000){
     applied.some(item=>item.threadId===otherId));
   parallel.close();
 
-  const [third,fourth,coloned,inactive,outside]=[3,4,5,6,7].map(n=>id.slice(0,-1)+n);
-  const projectIds=[id,otherId,third,fourth,coloned,inactive];
-  const names=new Map([[id,'half: width'],[otherId,null],[third,'original'],[fourth,'queued'],[coloned,'有：旧名'],[outside,'outside']]);
-  const requestedCatalogs=[],modelFinishers=[],projectSaves=[];
-  readIds=[];states=[];
-  const project=makeManager({callFactory:()=>({
-    run:()=>new Promise(resolve=>modelFinishers.push(resolve)),cancel(){}
-  })});
-  const projectOptions={listTargets:async ids=>{
-    requestedCatalogs.push(ids);
-    return [...ids,outside].filter(id=>names.has(id)).map(id=>({id,name:names.get(id)}));
-  },saveTitle:async({threadId,expected})=>{
-    if(threadId===third)throw Error('not-eligible');
-    projectSaves.push({threadId,expected});
-  }};
-  const projectJob=project.startProject({requestId:'batch',projectId:id,threadIds:projectIds,unresolved:1},onState,projectOptions);
-  project.startProject({requestId:'batch-duplicate',projectId:id,threadIds:projectIds},onState,projectOptions);
-  await waitFor(()=>modelFinishers.length===3);
-  check('batch-only-starts-three-models-for-eligible-project-members',readIds.join()===String([id,otherId,third])&&
-    states.some(({status})=>status.reason==='busy'));
-  names.set(fourth,'changed while queued');
-  for(const finish of modelFinishers)finish('{"title":"feat: AI 重命名"}');
-  await projectJob;
-  const finalBatch=states.at(-1).notice;
-  check('batch-rechecks-queued-chats-and-summarizes-guarded-saves',modelFinishers.length===3&&
-    requestedCatalogs.length===2&&String(requestedCatalogs[1])===fourth&&projectSaves.length===2&&
-    projectSaves.find(save=>save.threadId===id)?.expected.name==='half: width'&&
-    finalBatch.phase==='success'&&finalBatch.finished===4&&finalBatch.renamed===2&&finalBatch.skipped===3&&finalBatch.failed===0);
-  assert.deepEqual(states.at(-1).status.skipReasons,{unresolved:1,'not-eligible':1,'catalog-changed':1});
-  check('batch-records-only-aggregate-skip-causes-in-status',!Object.hasOwn(finalBatch,'skipReasons'));
-  await project.close();
+  const [third,fourth,coloned,inactive,outside,extra]=[3,4,5,6,7,8].map(n=>id.slice(0,-1)+n);
+  const names=new Map([[id,'half: width'],[otherId,null],[third,'original'],[fourth,'queued'],[coloned,'有：旧名'],[outside,'outside'],[extra,'extra']]);
+  const modelFinishers=[],projectSaves=[];
+  let activeModels=0,peakModels=0;
+  applied=[];readIds=[];states=[];
+  const queue=createRenameQueue(makeManager({callFactory:()=>({
+    run:()=>new Promise(resolve=>{
+      peakModels=Math.max(peakModels,++activeModels);
+      modelFinishers.push(()=>{activeModels--;resolve('{"title":"feat: AI 重命名"}');});
+    }),cancel(){}
+  })}));
+  const projectOptions=(threadIds,unresolved=0)=>({
+    resolveTargets:async()=>({threadIds,unresolved}),
+    listTargets:async ids=>(ids.length>1?[...ids,extra]:ids).filter(id=>names.has(id)).map(id=>({id,name:names.get(id)})),
+    saveTitle:async({threadId,expected})=>{
+      if(threadId===third)throw Error('not-eligible');
+      projectSaves.push({threadId,expected});
+    }
+  });
+  const projectRequest={runId:'unified',kind:'project',requestId:'batch-a',projectId:id};
+  try{
+    await queue.submit(projectRequest,onState,projectOptions([id,otherId,third,fourth,coloned,inactive],1));
+    await waitFor(()=>modelFinishers.length===3);
+    check('queue-starts-only-three-eligible-chats',String(readIds)===String([id,otherId,third])&&
+      states.at(-1).notice.total===4);
+    names.set(fourth,'renamed while queued');
+    modelFinishers[0]();
+    await waitFor(()=>states.at(-1).notice.finished===2);
+    check('renamed-chat-is-skipped-before-queued-model-call',states.at(-1).notice.skipped===1&&!readIds.includes(fourth));
+
+    queue.submit({runId:'unified',requestId:'appended-single',threadId:outside},onState);
+    const resolving=queue.submit({...projectRequest,requestId:'batch-b',projectId:otherId},onState,
+      projectOptions([id.toUpperCase(),otherId,outside,extra]));
+    queue.submit({runId:'unified',requestId:'duplicate-completed',threadId:id},onState);
+    await resolving;
+    await queue.submit({...projectRequest,requestId:'batch-c'},onState,{resolveTargets:async()=>{throw Error('catalog');}});
+    await waitFor(()=>modelFinishers.length===4);
+    check('appending-single-and-overlapping-batch-grows-only-the-unique-total',states.at(-1).notice.total===6&&
+      states.at(-1).notice.finished===2&&states.at(-1).notice.phase==='running'&&
+      states.every(({notice})=>notice.phase==='running'));
+    for(const finish of modelFinishers.slice(1,4))finish();
+    await waitFor(()=>modelFinishers.length===5);
+    modelFinishers[4]();
+    await waitFor(()=>states.at(-1).notice.phase==='success');
+    const final=states.at(-1).notice;
+    check('one-summary-counts-all-outcomes-and-keeps-concurrency-bounded',peakModels===3&&final.finished===6&&
+      final.renamed===4&&final.skipped===2&&final.failed===0&&final.projectErrors===1&&final.unresolved===1&&
+      applied.length===1&&applied[0].threadId===outside&&new Set(readIds).size===5&&readIds.length===5&&
+      projectSaves.find(save=>save.threadId===id)?.expected.name==='half: width');
+    assert.deepEqual(states.at(-1).status.skipReasons,{'catalog-changed':1,'not-eligible':1});
+    check('unified-progress-persists-only-aggregate-status',!Object.hasOwn(states.at(-1).status,'title')&&
+      !Object.hasOwn(states.at(-1).status,'acknowledged')&&!Object.hasOwn(final,'skipReasons'));
+  }finally{
+    for(const finish of modelFinishers)finish();
+    await queue.close();
+  }
 
   applied=[];states=[];
   let modelCalls=0;
@@ -426,16 +461,17 @@ async function waitFor(predicate,timeout=3000){
       window.__codexComposerHud={snapshot:()=>({id:window.activeThreadId,generation:7,visible:true})};
     },id);
     await page.evaluate(aiRenameSource);
+    await page.evaluate(installProgressFixture);
     const requested=await page.evaluate(()=>window.__codexAiRename.request());
     const pending=await page.evaluate(()=>window.__codexAiRename.pull());
     check('page-request-binds-thread-and-generation',requested&&pending.threadId==='00000000-0000-4000-8000-000000000001'&&pending.generation===7);
     check('running-status-is-visible',await page.evaluate(()=>window.__codexAiRename.snapshot().visible&&window.__codexAiRename.snapshot().text.includes('整理会话')));
-    await page.evaluate(value=>window.__codexAiRename.state(value),{requestId:pending.requestId,phase:'success',title:'feat：AI 重命名',running:false});
+    await page.evaluate(request=>window.reportRename(request,{title:'feat：AI 重命名'}),pending);
     check('success-status-shows-applied-title',await page.evaluate(()=>window.__codexAiRename.snapshot().text==='已重命名为 feat：AI 重命名'&&!window.__codexAiRename.snapshot().busy));
     check('failure-status-explains-unavailable-chat-record',await page.evaluate(()=>{
       const bridge=window.__codexAiRename;
       bridge.request();
-      bridge.state({requestId:bridge.pull().requestId,phase:'failed',reason:'transcript-unavailable'});
+      window.reportRename(bridge.pull(),{phase:'failed',renamed:0,failed:1,reason:'transcript-unavailable'});
       return bridge.snapshot().text==='无法读取聊天记录，已保留原名'&&!bridge.snapshot().busy;
     }));
     await page.evaluate(({id,otherId})=>{
@@ -498,18 +534,19 @@ async function waitFor(predicate,timeout=3000){
     const secondRequest=await page.evaluate(()=>window.__codexAiRename.pull(window.fastRequests.pop()));
     check('sidebar-ellipsis-accepts-a-second-chat-before-the-first-finishes',secondRequest?.threadId===id&&
       secondRequest.requestId!==sidebarRequest.requestId);
-    check('out-of-order-failure-does-not-end-the-other-rename',await page.evaluate(({first,second,otherId,id})=>{
+    check('one-failure-advances-progress-without-replacing-it-or-ending-the-other-rename',await page.evaluate(({first,second,otherId,id})=>{
       const bridge=window.__codexAiRename;
-      bridge.state({requestId:second,phase:'failed',reason:'transcript-unavailable'});
-      const afterFailure=bridge.snapshot();
-      // The composer now points at the first sidebar job; only that duplicate is blocked.
+      const acknowledged=[first.requestId,second.requestId];
+      // The unacknowledged sidebar job cannot be submitted twice.
       window.activeThreadId=otherId;
       const duplicate=bridge.request();
+      window.reportRename(first,{phase:'running',total:2,finished:1,renamed:0,failed:1,acknowledged});
+      const afterFailure=bridge.snapshot();
       window.activeThreadId=id;
-      bridge.state({requestId:first,phase:'success',title:'feat：另一条聊天'});
-      return afterFailure.busy&&afterFailure.text.includes('无法读取')&&!duplicate&&window.fastRequests.length===0&&
-        !bridge.snapshot().busy&&bridge.snapshot().text==='已重命名为 feat：另一条聊天';
-    },{first:sidebarRequest.requestId,second:secondRequest.requestId,otherId,id}));
+      window.reportRename(first,{revision:2,total:2,finished:2,failed:1,acknowledged});
+      return afterFailure.busy&&afterFailure.text==='AI 重命名：1/2'&&!duplicate&&window.fastRequests.length===0&&
+        !bridge.snapshot().busy&&bridge.snapshot().text==='已重命名 1 个，跳过 0 个，失败 1 个';
+    },{first:sidebarRequest,second:secondRequest,otherId,id}));
     check('fallback-polls-unclaimed-requests-in-order-without-replaying-the-fast-path',await page.evaluate(({id,otherId})=>{
       const bridge=window.__codexAiRename,thirdId='00000000-0000-4000-8000-000000000003';
       const accepted=[id,otherId,thirdId].every(threadId=>{window.activeThreadId=threadId;return bridge.request();});
@@ -518,7 +555,7 @@ async function waitFor(predicate,timeout=3000){
       const fast=bridge.pull(second);
       const polled=[bridge.pull()?.threadId,bridge.pull()?.threadId];
       const noMore=!bridge.pull(first)&&!bridge.pull(second)&&!bridge.pull();
-      for(const requestId of [first,second,third])bridge.state({requestId,phase:'success',title:'feat：并发测试'});
+      window.reportRename(fast,{total:3,finished:3,renamed:3,acknowledged:[first,second,third]});
       return accepted&&fast?.threadId===otherId&&polled.join('|')===[id,thirdId].join('|')&&noMore&&!bridge.snapshot().busy;
     },{id,otherId}));
     await page.evaluate(({id,otherId})=>{
@@ -536,7 +573,7 @@ async function waitFor(predicate,timeout=3000){
     await top.click();
     const aliasedRequest=await page.evaluate(()=>{
       const bridge=window.__codexAiRename,request=bridge.pull();
-      bridge.state({requestId:request.requestId,phase:'success',title:'feat：AI 重命名'});
+      window.reportRename(request,{title:'feat：AI 重命名'});
       return request;
     });
     check('temporary-sidebar-key-binds-only-the-owning-component-session',aliasedRequest.threadId===otherId);
@@ -601,6 +638,7 @@ async function waitFor(predicate,timeout=3000){
     await projectPage.goto('https://fixture.invalid/');
     await projectPage.evaluate(i18nSource);
     await projectPage.evaluate(aiRenameSource);
+    await projectPage.evaluate(installProgressFixture);
     const linkedId='g-p-'+fourth.replaceAll('-','');
     await projectPage.evaluate(({id,third,fourth,inactive,linkedId})=>{
       for(const [heading,projectId,group] of [
@@ -635,17 +673,42 @@ async function waitFor(predicate,timeout=3000){
     await projectPage.getByRole('button',{name:'local'}).click();
     check('local-project-menu-adds-batch-action-without-native-rename-item',await projectTop.textContent()==='批量 AI 重命名');
     await projectTop.click();
-    const localRequest=await projectPage.evaluate(()=>window.__codexAiRename.pull());
+    const getProject=async()=>{
+      const bridge=window.__codexAiRename,request=bridge.pull();
+      return {...request,...await bridge.projectTargets(request.requestId)};
+    };
+    const localRequest=await projectPage.evaluate(getProject);
     check('local-project-menu-enqueues-unmounted-member-without-expanding',localRequest.kind==='project'&&
       localRequest.projectId===id&&String(localRequest.threadIds)===fourth&&await projectPage.locator('[role="menu"]').count()===0);
-    await projectPage.evaluate(requestId=>window.__codexAiRename.state({requestId,phase:'success'}),localRequest.requestId);
+    await projectPage.evaluate(request=>window.reportRename(request,{phase:'running',project:true,total:10,finished:3,renamed:3}),localRequest);
     await projectPage.getByRole('button',{name:'linked'}).click();
     await projectTop.click();
     await projectPage.waitForFunction(()=>window.__codexAiRename.snapshot().busy);
-    let linkedRequest;
-    await waitFor(async()=>!!(linkedRequest=await projectPage.evaluate(()=>window.__codexAiRename.pull())));
+    const linkedRequest=await projectPage.evaluate(getProject);
     check('linked-project-menu-resolves-hidden-alias-and-deduplicates-native-group',linkedRequest.projectId===linkedId&&
       String(linkedRequest.threadIds)===String([id,otherId])&&linkedRequest.unresolved===0);
+    check('progress-grows-with-appended-batch-and-single-and-ignores-late-messages',
+      await projectPage.evaluate(({first,second,id})=>{
+        const bridge=window.__codexAiRename;
+        window.__codexComposerHud={snapshot:()=>({id})};
+        bridge.request();
+        const third=bridge.pull();
+        const adding=bridge.snapshot().text;
+        const send=(revision,changes)=>window.reportRename(first,{revision,project:true,...changes});
+        send(2,{phase:'running',total:12,finished:3,renamed:3,acknowledged:[first.requestId,second.requestId]});
+        const grew=bridge.snapshot().text;
+        // An earlier terminal snapshot cannot close a run with another admission pending.
+        send(3,{total:12,finished:12,renamed:12,acknowledged:[first.requestId,second.requestId]});
+        const waiting=bridge.snapshot();
+        const acknowledged=[first.requestId,second.requestId,third.requestId];
+        send(4,{phase:'running',total:13,finished:12,renamed:12,acknowledged});
+        send(2,{phase:'running',total:12,finished:3,renamed:3});
+        const latest=bridge.snapshot().text;
+        send(5,{total:13,finished:13,renamed:12,failed:1,acknowledged});
+        return [second,third].every(request=>request.runId===first.runId)&&adding.startsWith('AI 重命名：3/10')&&
+          grew.startsWith('AI 重命名：3/12')&&waiting.busy&&waiting.text.includes('正在添加')&&
+          latest==='AI 重命名：12/13'&&!bridge.snapshot().busy&&bridge.snapshot().text==='已重命名 12 个，跳过 0 个，失败 1 个';
+      },{first:localRequest,second:linkedRequest,id}));
     await projectPage.close();
     await page.evaluate(()=>window.__codexAiRename.remove());
     check('page-module-cleans-up',await page.locator('[data-bc-ai-rename-root],[id="better-codex-ai-rename-style"],[data-bc-sidebar-ai-rename]').count()===0);

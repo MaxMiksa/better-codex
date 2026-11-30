@@ -123,6 +123,7 @@ export interface ComposerFoldApi {
 export interface AiRenameApi {
   request(): boolean;
   pull(id?: string): Record<string, unknown> | null;
+  projectTargets(id: string): Promise<{ threadIds: string[]; unresolved: number } | null>;
   state(value?: Record<string, unknown>): void;
   available(): boolean;
   remove(): void;
