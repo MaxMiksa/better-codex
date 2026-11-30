@@ -114,7 +114,7 @@ The local statistics collector is reused from [codex-token-hud](https://github.c
 Issues and Pull Requests are welcome. Contact Zheyuan (Max) Kong: kongzheyuan@outlook.com · zheyuank@andrew.cmu.edu.
 
 <!-- Project view counter -->
-<img src="https://count.getloli.com/@MaxMiksa-Better-Codex?theme=3d-num&length=7&darkmode=auto&scale=0.6" alt="Views" />
+<img src="https://count.getloli.com/@MaxMiksa-Better-Codex?theme=3d-num&length=7&darkmode=auto" width="1" height="1" alt="" />
 
 <!-- Global view counter (aggregates into MaxMiksa profile README) -->
 <img src="https://count.getloli.com/@MaxMiksa?theme=3d-num&length=7&darkmode=auto" width="1" height="1" alt="" />
