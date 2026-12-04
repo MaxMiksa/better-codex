@@ -18,6 +18,7 @@ const features=[
     }},
   {key:'files',entry:'file-changes/file-changes',file:'file-changes',global:'__codexFileChanges'},
   {key:'reading',entry:'reading/reading-width',file:'reading-width',global:'__codexReadingWidth'},
+  {key:'replyLayout',entry:'reading/reply-layout',file:'reply-layout',global:'__codexReplyLayout'},
   {key:'hud',entry:'statistics/composer-strip',file:'statistics',global:'__codexComposerHud',
     load(context,source){
       const {formatMetrics}=require('../features/statistics/host/metrics-view.cjs');

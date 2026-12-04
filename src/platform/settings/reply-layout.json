@@ -1,0 +1,7 @@
+{
+  "replyIndent": ["native", "moderate", "pronounced"],
+  "replyDivider": ["native", "moderate", "compact"],
+  "replyStyle": ["native", "guides", "accent", "cards", "tree", "stepped", "numbered"],
+  "replyTree": ["dot", "rounded", "soft", "sweep", "dashed", "twotone", "sharp"],
+  "replyLine": ["normal", "thin", "bold"]
+}

@@ -1,4 +1,5 @@
 import panelStyles from './composer-strip.css';
+import { replyLayoutMarkup } from './reply-layout-controls';
 
 export const COMPOSER_FOLD_STYLES = ['minimize', 'hide'] as const;
 
@@ -64,6 +65,8 @@ export function createPanelMarkup(): string {
       <input id="width-range" class="ui-slider" data-slot="slider" type="range" min="768" max="1600" step="16" value="1152">
       <div class="range-scale" aria-hidden="true"><span>768</span><span>1600</span></div>
     </div>
+    <div class="separator" role="separator"></div>
+    ${replyLayoutMarkup(CHEVRON_SVG)}
     <div class="separator" role="separator"></div>
     <div class="toggle-list">
       <div class="setting-row">

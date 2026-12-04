@@ -3,6 +3,7 @@ const {createCollector}=require('./collector-session.cjs');
 const {createWriter}=require('./runtime-writer.cjs');
 const {isMainPageUrl,pageGuard}=require('./page-contract.cjs');
 const {pageModules,pageGlobals}=require('./feature-registry.cjs');
+const replyLayoutOptions=require('../platform/settings/reply-layout.json');
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const promptBinding='__betterCodexRequestPrompts';
 const renameBinding='__betterCodexRequestAiRename';
@@ -34,6 +35,7 @@ function metricVisible(value){
 function preferences(value={},catalog){
   const composerAutoHide=COMPOSER_FOLD_MODES.includes(value.composerAutoHide)?value.composerAutoHide:'off';
   return {
+    ...Object.fromEntries(Object.entries(replyLayoutOptions).map(([key,options])=>[key,options.includes(value[key])?value[key]:options[0]])),
     readingWidth:Number.isInteger(value.readingWidth)&&value.readingWidth>=768&&value.readingWidth<=1600?clampWidth(value.readingWidth):DEFAULT_PREFERENCES.readingWidth,
     composerAutoHide,
     composerHideStyle:composerAutoHide!=='off'?composerAutoHide:COMPOSER_FOLD_STYLES.includes(value.composerHideStyle)?value.composerHideStyle:'minimize',
@@ -54,6 +56,7 @@ function preferences(value={},catalog){
 }
 function patch(value={},catalog){
   const result={};
+  for(const [key,options] of Object.entries(replyLayoutOptions))if(options.includes(value[key]))result[key]=value[key];
   if(Number.isInteger(value.readingWidth)&&value.readingWidth>=768&&value.readingWidth<=1600)result.readingWidth=clampWidth(value.readingWidth);
   if(COMPOSER_FOLD_MODES.includes(value.composerAutoHide))result.composerAutoHide=value.composerAutoHide;
   if(COMPOSER_FOLD_STYLES.includes(value.composerHideStyle))result.composerHideStyle=value.composerHideStyle;
@@ -204,16 +207,26 @@ async function runWindow({page,state,settings,store,sources,hosts,runtime,stoppi
         for(const key of ['commands','aiRename','fold','workspaceTree'])await installFeature(key);
         const hudReady=await installFeature('hud');
         let currentPreferences=preferences(store.read(),catalog);
+        let request;
         if(hudReady)try{
-          const request=await page.evaluate(()=>window.__codexComposerHud.settingsRequest());
+          request=await page.evaluate(()=>window.__codexComposerHud.settingsRequest());
           const saved=patch(request?.value,catalog);
           if(Object.keys(saved).length){
             await store.patch(saved);
-            await page.evaluate(value=>window.__codexComposerHud.settingsAck(value),request);
+            await page.evaluate(value=>window.__codexComposerHud.settingsAck(value),{revision:request.revision,value:saved});
             currentPreferences=preferences(store.read(),catalog);
             settingsSaveError=null;
           }
-        }catch{settingsSaveError='save-failed';}
+        }catch{
+          settingsSaveError='save-failed';
+          if(request)await page.evaluate(revision=>window.__codexComposerHud?.settingsFailed?.(revision),request.revision).catch(()=>{});
+        }
+        try{
+          if(await installFeature('replyLayout'))await page.evaluate(({prefs,hudReady})=>{
+            const pending=hudReady?window.__codexComposerHud?.settingsRequest()?.value:null;
+            window.__codexReplyLayout.update(pending?{...prefs,...pending}:prefs);
+          },{prefs:Object.fromEntries(Object.keys(replyLayoutOptions).map(key=>[key,currentPreferences[key]])),hudReady});
+        }catch{/* Reply decoration must not affect width, tables or the HUD. */}
         let readingWidth={applied:false,reason:'layout-or-settings-unavailable'};
         try{
           if(await installFeature('reading'))readingWidth=await page.evaluate(value=>{

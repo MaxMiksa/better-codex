@@ -1,12 +1,13 @@
 // Page-only view. Receives whitelisted metadata; never reads the editor or messages.
 import { COMMAND_ICON_PATHS, COMPOSER_FOLD_STYLES, createPanelMarkup } from './panel-template';
+import { bindReplyLayout, normalizeReplyPreferences, replyDefaults, type ReplyPreferences } from './reply-layout-controls';
 
 type MetricKey = 'ttft' | 'speed' | 'cache' | 'age';
 type FoldStyle = 'minimize' | 'hide';
 type FoldMode = 'off' | FoldStyle;
 type TableSortMode = 'smart' | 'ascending' | 'descending';
 
-interface PreferencesState {
+interface PreferencesState extends ReplyPreferences {
   readingWidth: number;
   assistantFontSize: number | null;
   chatTitleCentered: boolean;
@@ -54,6 +55,7 @@ function installComposerHud(): boolean {
   ) as Record<MetricKey, boolean>;
 
   const DEFAULT_PREFERENCES: PreferencesState = {
+    ...replyDefaults,
     readingWidth: 1152,
     assistantFontSize: null,
     chatTitleCentered: true,
@@ -146,6 +148,11 @@ function installComposerHud(): boolean {
   const slashToggle = $<HTMLButtonElement>('#slash-toggle');
   const slashOptions = $<HTMLDivElement>('#slash-options');
   const metricGroup = $<HTMLDivElement>('#metric-group');
+  const replyLayout = bindReplyLayout(shadow, t, value => {
+    recordHistory();
+    applyPreferences(value);
+    queueSettings(value);
+  }, setDisclosure, layout);
 
   const metricNodes = Object.fromEntries(
     METRIC_KEYS.map((key) => {
@@ -180,6 +187,7 @@ function installComposerHud(): boolean {
   };
   let pendingSettings: { value: Record<string, unknown>; revision: number } | null = null;
   let settingsRevision = 0;
+  const pendingRevisions = new Map<string, number>();
   let groupSignature = '';
   let dragSource = '';
   let suppressClickUntil = 0;
@@ -189,8 +197,10 @@ function installComposerHud(): boolean {
   let assistantFontEditing = false;
   let tableExpanded = false;
   let historyReady = false;
-  const past: PreferencesState[] = [];
-  let future: PreferencesState[] = [];
+  type HistoryEntry = { before: Record<string, unknown>; after: Record<string, unknown> };
+  const past: HistoryEntry[] = [];
+  let future: HistoryEntry[] = [];
+  let historyBefore: PreferencesState | undefined;
 
   const clampWidth = (value: unknown) => Math.max(768, Math.min(1600, Math.round(Number(value))));
   const isAssistantFontSize = (value: unknown): value is number | null =>
@@ -221,7 +231,7 @@ function installComposerHud(): boolean {
   };
 
   const normalizePreferences = (value: Record<string, any> | undefined): PreferencesState => {
-    const next: PreferencesState = { ...settings, ...value };
+    const next: PreferencesState = { ...settings, ...value, ...normalizeReplyPreferences(value, settings) };
     next.readingWidth =
       Number.isInteger(value?.readingWidth) &&
       value!.readingWidth >= 768 &&
@@ -290,6 +300,7 @@ function installComposerHud(): boolean {
   };
 
   const preferenceSnapshot = (): PreferencesState => ({
+    ...normalizeReplyPreferences(settings),
     readingWidth: settings.readingWidth,
     assistantFontSize: settings.assistantFontSize,
     chatTitleCentered: settings.chatTitleCentered,
@@ -566,6 +577,7 @@ function installComposerHud(): boolean {
   }
 
   function renderControls(): void {
+    replyLayout.render(settings);
     renderFoldControl();
     renderCommandControls();
     showWidth(settings.readingWidth);
@@ -582,9 +594,9 @@ function installComposerHud(): boolean {
   }
 
   function renderSaveState(): void {
-    const state = saveState.dataset.state === 'pending' ? 'pending' : 'saved';
+    const state = saveState.dataset.state;
     saveState.dataset.state = state;
-    saveStateText.textContent = t(state === 'pending' ? 'saving' : 'saved');
+    saveStateText.textContent = t(state === 'failed' ? 'replySaveFailed' : state === 'pending' ? 'saving' : 'saved');
   }
 
   function renderToolbarState(): void {
@@ -604,11 +616,7 @@ function installComposerHud(): boolean {
   }
 
   function recordHistory(): void {
-    if (!historyReady) return;
-    past.push(preferenceSnapshot());
-    if (past.length > 50) past.shift();
-    future = [];
-    renderToolbarState();
+    historyBefore = historyReady ? preferenceSnapshot() : undefined;
   }
 
   let speedMode: 'magpie' | 'local' = 'magpie';
@@ -707,6 +715,8 @@ function installComposerHud(): boolean {
     window.__codexReadingWidth?.setTableCentered?.(settings.tableCentered);
     window.__codexReadingWidth?.setAssistantFontSize?.(settings.assistantFontSize);
     window.__codexReadingWidth?.setChatTitleCentered?.(settings.chatTitleCentered);
+    try { window.__codexReplyLayout?.update(normalizeReplyPreferences(settings)); }
+    catch { /* Keep the settings panel functional if reply decoration is unavailable. */ }
     window.__codexTableSort?.setEnabled?.(settings.tableEnabled);
     window.__codexTableSort?.setDefaultMode?.(settings.tableSortMode);
     window.__codexWorkspaceTree?.setEnabled?.(settings.workspaceTreeEnabled);
@@ -714,10 +724,22 @@ function installComposerHud(): boolean {
   }
 
   function queueSettings(patch: Record<string, unknown>): void {
+    if (historyBefore) {
+      const difference = preferenceDifference(historyBefore, preferenceSnapshot());
+      if (Object.keys(difference.after).length) {
+        past.push(difference);
+        if (past.length > 50) past.shift();
+        future = [];
+      }
+      historyBefore = undefined;
+      renderToolbarState();
+    }
+    if (!Object.keys(patch).length) return;
     pendingSettings = {
       value: { ...(pendingSettings?.value || {}), ...patch },
       revision: ++settingsRevision,
     };
+    for (const key of Object.keys(patch)) pendingRevisions.set(key, settingsRevision);
     saveState.dataset.state = 'pending';
     renderSaveState();
   }
@@ -791,15 +813,19 @@ function installComposerHud(): boolean {
     queueSettings({ metricOrder: [...next] });
   }
 
-  function applySnapshot(value: PreferencesState): void {
-    applyPreferences(value as unknown as Record<string, unknown>);
-    window.__codexReadingWidth?.preview(settings.readingWidth);
-    window.__codexFileChanges?.setDefaultCollapsed?.(settings.fileChangesDefaultCollapsed);
-    queueSettings({
-      ...preferenceSnapshot(),
-      metricOrder: [...metricOrder],
-      metricVisible: { ...metricVisible },
-    });
+  function preferenceDifference(before: PreferencesState, after: PreferencesState): HistoryEntry {
+    const keys = Object.keys(after) as (keyof PreferencesState)[];
+    const changed = keys.filter(key => JSON.stringify(before[key]) !== JSON.stringify(after[key]));
+    return {
+      before: Object.fromEntries(changed.map(key => [key, before[key]])),
+      after: Object.fromEntries(changed.map(key => [key, after[key]])),
+    };
+  }
+
+  function applyHistoryPatch(value: Record<string, unknown>): void {
+    applyPreferences(value);
+    if (Object.hasOwn(value, 'readingWidth')) window.__codexReadingWidth?.preview(settings.readingWidth);
+    queueSettings(value);
     renderToolbarState();
   }
 
@@ -811,19 +837,27 @@ function installComposerHud(): boolean {
     };
     if (samePreferences(preferenceSnapshot(), defaults)) return;
     recordHistory();
-    applySnapshot(defaults);
+    applyHistoryPatch(preferenceDifference(preferenceSnapshot(), defaults).after);
   }
 
-  function undo(): void {
-    if (!past.length) return;
-    future.push(preferenceSnapshot());
-    applySnapshot(past.pop()!);
+  function traverseHistory(from: HistoryEntry[], to: HistoryEntry[], undoing: boolean): void {
+    const entry = from.pop();
+    if (!entry) return;
+    const expected = undoing ? entry.after : entry.before;
+    const target = undoing ? entry.before : entry.after;
+    const current = preferenceSnapshot() as unknown as Record<string, unknown>;
+    const keys = Object.keys(target).filter(key => JSON.stringify(current[key]) === JSON.stringify(expected[key]));
+    if (keys.length) {
+      const take = (values: Record<string, unknown>) => Object.fromEntries(keys.map(key => [key, values[key]]));
+      to.push({ before: take(entry.before), after: take(entry.after) });
+      applyHistoryPatch(take(target));
+    }
+    renderToolbarState();
   }
 
+  function undo(): void { traverseHistory(past, future, true); }
   function redo(): void {
-    if (!future.length) return;
-    past.push(preferenceSnapshot());
-    applySnapshot(future.pop()!);
+    traverseHistory(future, past, false);
   }
 
   function openPanel(): void {
@@ -1290,6 +1324,7 @@ function installComposerHud(): boolean {
     renderCommandControls();
     title.textContent = t('interfaceSettings');
     widthLabel.textContent = t('readingWidth');
+    replyLayout.localize();
     assistantFontLabel.textContent = t('assistantFontSize');
     chatTitleCenteredLabel.textContent = t('chatTitleCentered');
     workspaceTreeLabel.textContent = t('workspaceTree.title');
@@ -1713,9 +1748,22 @@ function installComposerHud(): boolean {
     settingsOpen: () => !panel.hidden,
     settingsRequest: () => pendingSettings,
     settingsAck(value) {
-      if (value && pendingSettings?.revision === value.revision) {
-        pendingSettings = null;
-        saveState.dataset.state = 'saved';
+      if (!value || !pendingSettings) return;
+      const accepted = value.value ?? (pendingSettings.revision === value.revision ? pendingSettings.value : {});
+      const remaining = { ...pendingSettings.value };
+      for (const key of Object.keys(accepted)) {
+        if ((pendingRevisions.get(key) ?? Infinity) > value.revision) continue;
+        delete remaining[key];
+        pendingRevisions.delete(key);
+        if (key === 'readingWidth' && typeof accepted[key] === 'number') window.__codexReadingWidth?.settle(accepted[key]);
+      }
+      pendingSettings = Object.keys(remaining).length ? { ...pendingSettings, value: remaining } : null;
+      saveState.dataset.state = pendingSettings ? 'pending' : 'saved';
+      renderSaveState();
+    },
+    settingsFailed(revision) {
+      if (pendingSettings?.revision === revision) {
+        saveState.dataset.state = 'failed';
         renderSaveState();
       }
     },

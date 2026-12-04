@@ -1,0 +1,153 @@
+[data-bc-reply-style] {
+  --bc-reply-accent: var(--codex-base-accent, var(--color-background-composer-primary, currentColor));
+  --bc-reply-surface: var(--color-surface, Canvas);
+  --bc-reply-ink: var(--color-text, CanvasText);
+  --bc-reply-rail: color-mix(in oklab, var(--bc-reply-ink) 30%, var(--bc-reply-surface));
+  --bc-reply-tint: color-mix(in oklab, var(--bc-reply-accent) 58%, var(--bc-reply-surface));
+  --bc-reply-stroke: 1.5px;
+  --bc-reply-heading-step: 0px;
+  --bc-reply-list-step: 0px;
+  --bc-reply-divider-gap: 0px;
+  counter-reset: bc-reply-section;
+}
+[data-bc-reply-line="thin"] { --bc-reply-stroke: 1px; }
+[data-bc-reply-line="bold"] { --bc-reply-stroke: 2px; }
+[data-bc-reply-indent="moderate"] { --bc-reply-heading-step: .58em; --bc-reply-list-step: .35em; }
+[data-bc-reply-indent="pronounced"] { --bc-reply-heading-step: .95em; --bc-reply-list-step: .65em; }
+[data-bc-reply-indent="moderate"][data-bc-reply-narrow] { --bc-reply-heading-step: .32em; --bc-reply-list-step: .16em; }
+[data-bc-reply-indent="pronounced"][data-bc-reply-narrow] { --bc-reply-heading-step: .52em; --bc-reply-list-step: .31em; }
+[data-bc-reply-depth="0"] { --bc-reply-depth: 0; }
+[data-bc-reply-depth="1"] { --bc-reply-depth: 1; }
+[data-bc-reply-depth="2"] { --bc-reply-depth: 2; }
+[data-bc-reply-depth="3"] { --bc-reply-depth: 3; }
+
+[data-bc-reply-style][data-bc-reply-indent]:not([data-bc-reply-indent="native"]) > [data-bc-reply-depth] {
+  margin-inline-start: calc(var(--bc-reply-depth) * var(--bc-reply-heading-step));
+}
+[data-bc-reply-style][data-bc-reply-indent]:not([data-bc-reply-indent="native"]) > :is(ul,ol):not(.contains-task-list):not(:has(input[type="checkbox"])) {
+  padding-inline-start: calc(1.625em + var(--bc-reply-list-step));
+}
+[data-bc-reply-style][data-bc-reply-indent]:not([data-bc-reply-indent="native"]) > :is(ul,ol) :is(ul,ol):not(.contains-task-list):not(:has(input[type="checkbox"])) {
+  padding-inline-start: calc(1.5em + var(--bc-reply-list-step));
+}
+[data-bc-reply-style][data-bc-reply-indent]:not([data-bc-reply-indent="native"])[data-bc-reply-narrow] > :is(ul,ol) :is(ul,ol) :is(ul,ol):not(.contains-task-list):not(:has(input[type="checkbox"])) {
+  padding-inline-start: 1.1em;
+}
+
+[data-bc-reply-divider="moderate"] { --bc-reply-divider-gap: .9em; }
+[data-bc-reply-divider="compact"] { --bc-reply-divider-gap: .42em; }
+[data-bc-reply-divider]:not([data-bc-reply-divider="native"]) > hr { margin-block: var(--bc-reply-divider-gap); }
+
+[data-bc-reply-style="guides"] > [data-bc-reply-part="body"],
+[data-bc-reply-style="accent"] > [data-bc-reply-part],
+[data-bc-reply-style="numbered"] > [data-bc-reply-part] {
+  position: relative;
+}
+[data-bc-reply-style="guides"] > [data-bc-reply-part="body"]::before,
+[data-bc-reply-style="accent"] > [data-bc-reply-part]::before,
+[data-bc-reply-style="numbered"] > [data-bc-reply-part="body"]::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  inset-inline-start: -.47em;
+  inset-block: .02em -.3em;
+  border-inline-start: var(--bc-reply-stroke) solid var(--bc-reply-rail);
+}
+[data-bc-reply-style] > [data-bc-reply-end]::before { inset-block-end: .05em; }
+[data-bc-reply-style="accent"] > [data-bc-reply-part]::before {
+  border-color: var(--bc-reply-tint);
+  border-inline-start-width: calc(var(--bc-reply-stroke) + .5px);
+}
+[data-bc-reply-style="accent"] > [data-bc-reply-depth="3"]::before { border-color: var(--bc-reply-rail); }
+
+[data-bc-reply-style="cards"] > [data-bc-reply-part] {
+  border-radius: 5px;
+  background: color-mix(in oklab, var(--bc-reply-ink) 5%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--bc-reply-ink) 9%, transparent);
+  padding-inline: .38em;
+}
+[data-bc-reply-style="cards"] > [data-bc-reply-part="body"]:is(ul,ol) {
+  padding-inline-start: calc(1.625em + var(--bc-reply-list-step));
+}
+[data-bc-reply-style="cards"] > [data-bc-reply-part="head"] {
+  background: color-mix(in oklab, var(--bc-reply-ink) 8%, transparent);
+}
+
+[data-bc-reply-style="numbered"] > [data-bc-reply-part="head"] { counter-increment: bc-reply-section; }
+[data-bc-reply-style="numbered"] > [data-bc-reply-part="head"]::before {
+  content: counter(bc-reply-section, decimal-leading-zero) / "";
+  display: inline-block;
+  margin-inline-end: .55em;
+  padding: .05em .28em;
+  border-radius: 4px;
+  background: color-mix(in oklab, var(--bc-reply-accent) 17%, transparent);
+  font-size: .7em;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+[data-bc-reply-style="numbered"] > [data-bc-reply-part="body"]::before { border-inline-start-style: dashed; }
+
+[data-bc-reply-style="guides"] > :is(ul,ol) :is(ul,ol):not(.contains-task-list):not(:has(input[type="checkbox"])) {
+  border-inline-start: var(--bc-reply-stroke) solid var(--bc-reply-tint);
+}
+[data-bc-reply-style="guides"][data-bc-reply-narrow] > :is(ul,ol) :is(ul,ol) :is(ul,ol) { border-inline-start-color: transparent; }
+[data-bc-reply-style="stepped"] > [data-bc-reply-part="head"] {
+  text-decoration: underline dotted var(--bc-reply-rail);
+  text-underline-offset: .22em;
+}
+[data-bc-reply-style="stepped"] :is(ul:not(.contains-task-list):not(:has(> li > input[type="checkbox"], > li > p > input[type="checkbox"]))) > li::marker {
+  color: var(--bc-reply-tint);
+}
+[data-bc-reply-style="stepped"] > :is(ul,ol) ul:not(.contains-task-list):not(:has(> li > input[type="checkbox"], > li > p > input[type="checkbox"])) > li::marker {
+  content: "◦  ";
+  color: var(--bc-reply-rail);
+}
+[data-bc-reply-style="stepped"] > :is(ul,ol) :is(ul,ol) ul:not(.contains-task-list):not(:has(> li > input[type="checkbox"], > li > p > input[type="checkbox"])) > li::marker {
+  content: "▪  ";
+}
+
+[data-bc-reply-style="tree"] {
+  --bc-tree-radius: .36em;
+  --bc-tree-branch: .54em;
+  --bc-tree-style: solid;
+  --bc-tree-curve: var(--bc-reply-rail);
+}
+[data-bc-reply-tree="soft"] { --bc-tree-radius: .55em; --bc-tree-curve: var(--bc-reply-tint); }
+[data-bc-reply-tree="sweep"] { --bc-tree-radius: .82em; --bc-tree-branch: .8em; }
+[data-bc-reply-tree="dashed"] { --bc-tree-style: dashed; }
+[data-bc-reply-tree="twotone"] { --bc-tree-curve: var(--bc-reply-tint); }
+[data-bc-reply-tree="sharp"] { --bc-tree-radius: 0em; }
+[data-bc-reply-style="tree"] > :is(ul,ol) :is(ul,ol):not(.contains-task-list):not(:has(input[type="checkbox"])) {
+  --bc-tree-gutter: -1.38em;
+}
+[data-bc-reply-style="tree"] > :is(ul,ol) ol:not(.contains-task-list):not(:has(input[type="checkbox"])) {
+  --bc-tree-gutter: -1.75em;
+}
+[data-bc-reply-style="tree"] > :is(ul,ol) :is(ul,ol):not(.contains-task-list):not(:has(input[type="checkbox"])) > li {
+  position: relative;
+}
+[data-bc-reply-style="tree"] > :is(ul,ol) :is(ul,ol):not(.contains-task-list):not(:has(input[type="checkbox"])) > li::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  inset-inline-start: var(--bc-tree-gutter);
+  inset-block-start: -.12em;
+  inline-size: var(--bc-tree-branch);
+  block-size: .65em;
+  border-inline-start: var(--bc-reply-stroke) var(--bc-tree-style) var(--bc-tree-curve);
+  border-block-end: var(--bc-reply-stroke) var(--bc-tree-style) var(--bc-tree-curve);
+  border-end-start-radius: var(--bc-tree-radius);
+}
+[data-bc-reply-tree="dot"] > :is(ul,ol) :is(ul,ol):not(.contains-task-list):not(:has(input[type="checkbox"])) > li::before {
+  background: radial-gradient(circle at 85% 85%, var(--bc-reply-tint) .085em, transparent .115em);
+}
+[data-bc-reply-style="tree"] > :is(ul,ol) :is(ul,ol):not(.contains-task-list):not(:has(input[type="checkbox"])) > li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  inset-inline-start: var(--bc-tree-gutter);
+  inset-block: .49em -.15em;
+  border-inline-start: var(--bc-reply-stroke) var(--bc-tree-style) var(--bc-reply-rail);
+}
+[data-bc-reply-style="tree"][data-bc-reply-narrow] > :is(ul,ol) :is(ul,ol) :is(ul,ol) > li::before,
+[data-bc-reply-style="tree"][data-bc-reply-narrow] > :is(ul,ol) :is(ul,ol) :is(ul,ol) > li::after { content: none; }

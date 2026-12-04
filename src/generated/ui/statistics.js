@@ -145,7 +145,7 @@ section {
   display: none;
 }
 
-.save-state[data-state="pending"] .save-check {
+.save-state:is([data-state="pending"],[data-state="failed"]) .save-check {
   display: none;
 }
 
@@ -482,6 +482,78 @@ section {
   opacity: 0.5;
 }
 
+.reply-layout { container-type: inline-size; }
+.reply-disclosure { justify-content: start; font-weight: 600; }
+#reply-layout-current { margin-inline-start: auto; }
+.reply-disclosure .icon { flex: none; }
+.reply-layout-body {
+  padding: 2px;
+  row-gap: 10px;
+}
+.reply-layout-body h3 { margin: 0; font-size: var(--font-body); font-weight: 650; }
+.reply-setting {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 60%);
+  align-items: center;
+  gap: 10px;
+  font-size: var(--font-compact);
+}
+.reply-segments { min-width: 0; }
+.reply-segments .ui-toggle-group-item {
+  height: 32px;
+  padding-inline: 3px;
+  font-size: inherit;
+  cursor: pointer;
+  text-align: center;
+  line-height: 1.12;
+}
+.reply-style-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+.reply-style-option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 4px 7px;
+  border: var(--ui-line) solid var(--ui-border);
+  border-radius: 8px;
+  font-size: var(--font-compact);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.reply-style-option:first-child { grid-column: 1 / -1; }
+.reply-style-option .icon { width: 15px; height: 15px; flex: none; }
+.reply-layout input[type="radio"] { position: absolute; inline-size: 1px; block-size: 1px; opacity: 0; }
+.reply-segments label:has(:checked) { background: var(--ui-accent); color: var(--ui-accent-contrast); }
+.reply-style-option:has(:checked) {
+  border-color: var(--ui-accent);
+  background: color-mix(in srgb, var(--ui-accent) 22%, var(--ui-surface));
+}
+.reply-layout label:has(:focus-visible), .reply-layout select:focus-visible, .reply-reset:focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: -3px;
+}
+.reply-layout [hidden] { display: none; }
+.reply-layout select, .reply-reset {
+  min-width: 0;
+  min-height: 32px;
+  padding: 3px 8px;
+  border: var(--ui-line) solid var(--ui-border);
+  border-radius: 8px;
+  background: var(--ui-surface);
+  color: inherit;
+  font: inherit;
+}
+.reply-reset { justify-self: start; font-size: var(--font-compact); cursor: pointer; }
+.reply-reset:disabled { opacity: 0.6; cursor: default; }
+@container (max-width: 15em) {
+  .reply-style-grid { grid-template-columns: minmax(0, 1fr); }
+  .reply-setting { gap: 5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #reply-layout-options, .reply-disclosure .icon { transition: none; }
+}
+
 .command-groups {
   display: grid;
   row-gap: 14px;
@@ -778,6 +850,115 @@ section {
 }
 `;
 
+  // src/platform/settings/reply-layout.json
+  var reply_layout_default = {
+    replyIndent: ["native", "moderate", "pronounced"],
+    replyDivider: ["native", "moderate", "compact"],
+    replyStyle: ["native", "guides", "accent", "cards", "tree", "stepped", "numbered"],
+    replyTree: ["dot", "rounded", "soft", "sweep", "dashed", "twotone", "sharp"],
+    replyLine: ["normal", "thin", "bold"]
+  };
+
+  // src/features/statistics/ui/reply-layout-controls.ts
+  var replyKeys = Object.keys(reply_layout_default);
+  var replyDefaults = Object.fromEntries(replyKeys.map((key) => [key, reply_layout_default[key][0]]));
+  var lineStyles = /* @__PURE__ */ new Set(["guides", "accent", "tree", "numbered"]);
+  var iconPaths = [
+    "M3 5h1m4 0h12M3 12h1m4 0h12M3 19h1m4 0h12",
+    "M4 3v18M9 5h11M9 12h8M9 19h11",
+    "M4 4v16m6-14h10m-10 6h7m-7 6h10",
+    "M4 4h16v6H4zM4 14h16v6H4z",
+    "M4 4h15M6 4v13a2 2 0 0 0 2 2h4m-6-7h7m3 7h4",
+    "M4 5h1m3 0h12M8 12h1m3 0h8m-8 7h1m3 0h4",
+    "M3 5l2-1v5M3 13h3v2l-3 4h3M10 6h10m-10 7h10m-10 6h10"
+  ];
+  function normalizeReplyPreferences(value, fallback = replyDefaults) {
+    return Object.fromEntries(replyKeys.map((key) => [
+      key,
+      reply_layout_default[key].includes(value?.[key]) ? value[key] : fallback[key]
+    ]));
+  }
+  var copy = (key, tag = "span") => `<${tag} data-reply-copy="${key}"></${tag}>`;
+  var segments = (key) => `<div class="reply-setting"><span id="${key}-label" data-reply-copy="${key}"></span>
+    <div class="ui-toggle-group reply-segments" role="radiogroup" aria-labelledby="${key}-label">
+      ${(key === "replyLine" ? ["thin", "normal", "bold"] : reply_layout_default[key]).map((value) => `<label class="ui-toggle-group-item"><input type="radio" name="${key}" value="${value}">${copy(`${key}.${value}`)}</label>`).join("")}
+    </div></div>`;
+  var replyLayoutMarkup = (chevron) => `
+  <div class="table-group reply-layout">
+    <button class="table-toggle reply-disclosure" id="reply-layout-toggle" type="button" aria-expanded="false" aria-controls="reply-layout-options">
+      ${copy("replyLayout")}<span id="reply-layout-current"></span>${chevron}
+    </button>
+    <div id="reply-layout-options" class="table-panel" data-open="false" aria-hidden="true" inert>
+      <div class="table-panel-body reply-layout-body">
+        <h3 data-reply-copy="replyDensity"></h3>
+        ${segments("replyIndent")}
+        ${segments("replyDivider")}
+        <div class="separator" role="separator"></div>
+        <h3 id="reply-style-label" data-reply-copy="replyStyles"></h3>
+        <div class="reply-style-grid" role="radiogroup" aria-labelledby="reply-style-label">
+          ${reply_layout_default.replyStyle.map((style, index) => `<label class="reply-style-option">
+            <input type="radio" name="replyStyle" value="${style}">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${iconPaths[index]}"/></svg>${copy(`replyStyle.${style}`)}
+          </label>`).join("")}
+        </div>
+        <div id="reply-tree-row" class="reply-setting" hidden>
+          <label for="reply-tree" data-reply-copy="replyTree"></label>
+          <select id="reply-tree" name="replyTree">${reply_layout_default.replyTree.map((value) => `<option value="${value}" data-reply-copy="replyTree.${value}"></option>`).join("")}</select>
+        </div>
+        <div id="reply-line-row" hidden>${segments("replyLine")}</div>
+        <button id="reply-reset" class="reply-reset" type="button" data-reply-copy="replyReset"></button>
+      </div>
+    </div>
+  </div>`;
+  function bindReplyLayout(root, t, change, disclose, relayout) {
+    const container = root.querySelector(".reply-layout");
+    const button = container.querySelector("#reply-layout-toggle");
+    const body = container.querySelector("#reply-layout-options");
+    const current = container.querySelector("#reply-layout-current");
+    const tree = container.querySelector("#reply-tree-row");
+    const line = container.querySelector("#reply-line-row");
+    const reset = container.querySelector("#reply-reset");
+    const copyNodes = [...container.querySelectorAll("[data-reply-copy]")];
+    const inputs = [...body.querySelectorAll("input,select")];
+    let state = replyDefaults;
+    let summary = "";
+    button.addEventListener("click", () => {
+      disclose(button, body, button.getAttribute("aria-expanded") !== "true");
+      relayout();
+    });
+    body.addEventListener("change", (event) => {
+      const input = event.target;
+      const name = input.name;
+      if (replyKeys.includes(name) && reply_layout_default[name].includes(input.value) && state[name] !== input.value) {
+        change({ [name]: input.value });
+        relayout();
+      }
+    });
+    reset.addEventListener("click", () => {
+      change(Object.fromEntries(replyKeys.filter((key) => state[key] !== replyDefaults[key]).map((key) => [key, replyDefaults[key]])));
+      relayout();
+    });
+    function render(value) {
+      state = value;
+      const next = t(`replyStyle.${value.replyStyle}`);
+      if (summary !== next) current.textContent = summary = next;
+      for (const input of inputs) {
+        if (input instanceof HTMLInputElement) input.checked = value[input.name] === input.value;
+        else input.value = value[input.name];
+      }
+      tree.hidden = value.replyStyle !== "tree";
+      line.hidden = !lineStyles.has(value.replyStyle);
+      reset.disabled = replyKeys.every((key) => value[key] === replyDefaults[key]);
+    }
+    return {
+      render,
+      localize() {
+        for (const node of copyNodes) node.textContent = t(node.dataset.replyCopy);
+        render(state);
+      }
+    };
+  }
+
   // src/features/statistics/ui/panel-template.ts
   var COMPOSER_FOLD_STYLES = ["minimize", "hide"];
   var COMMAND_ICON_PATHS = {
@@ -838,6 +1019,8 @@ section {
       <input id="width-range" class="ui-slider" data-slot="slider" type="range" min="768" max="1600" step="16" value="1152">
       <div class="range-scale" aria-hidden="true"><span>768</span><span>1600</span></div>
     </div>
+    <div class="separator" role="separator"></div>
+    ${replyLayoutMarkup(CHEVRON_SVG)}
     <div class="separator" role="separator"></div>
     <div class="toggle-list">
       <div class="setting-row">
@@ -955,6 +1138,7 @@ section {
       METRIC_KEYS.map((key2) => [key2, true])
     );
     const DEFAULT_PREFERENCES = {
+      ...replyDefaults,
       readingWidth: 1152,
       assistantFontSize: null,
       chatTitleCentered: true,
@@ -1043,6 +1227,11 @@ section {
     const slashToggle = $("#slash-toggle");
     const slashOptions = $("#slash-options");
     const metricGroup = $("#metric-group");
+    const replyLayout = bindReplyLayout(shadow, t, (value) => {
+      recordHistory();
+      applyPreferences(value);
+      queueSettings(value);
+    }, setDisclosure, layout);
     const metricNodes = Object.fromEntries(
       METRIC_KEYS.map((key2) => {
         const node = document.createElement("span");
@@ -1074,6 +1263,7 @@ section {
     };
     let pendingSettings = null;
     let settingsRevision = 0;
+    const pendingRevisions = /* @__PURE__ */ new Map();
     let groupSignature = "";
     let dragSource = "";
     let suppressClickUntil = 0;
@@ -1085,6 +1275,7 @@ section {
     let historyReady = false;
     const past = [];
     let future = [];
+    let historyBefore;
     const clampWidth = (value) => Math.max(768, Math.min(1600, Math.round(Number(value))));
     const isAssistantFontSize = (value) => value === null || typeof value === "number" && Number.isInteger(value) && value >= 10 && value <= 40;
     const normalizeOrder = (value) => {
@@ -1110,7 +1301,7 @@ section {
       return visible;
     };
     const normalizePreferences = (value) => {
-      const next = { ...settings, ...value };
+      const next = { ...settings, ...value, ...normalizeReplyPreferences(value, settings) };
       next.readingWidth = Number.isInteger(value?.readingWidth) && value.readingWidth >= 768 && value.readingWidth <= 1600 ? clampWidth(value.readingWidth) : settings.readingWidth;
       next.assistantFontSize = isAssistantFontSize(value?.assistantFontSize) ? value.assistantFontSize : settings.assistantFontSize;
       next.chatTitleCentered = typeof value?.chatTitleCentered === "boolean" ? value.chatTitleCentered : settings.chatTitleCentered;
@@ -1140,6 +1331,7 @@ section {
       return next;
     };
     const preferenceSnapshot = () => ({
+      ...normalizeReplyPreferences(settings),
       readingWidth: settings.readingWidth,
       assistantFontSize: settings.assistantFontSize,
       chatTitleCentered: settings.chatTitleCentered,
@@ -1378,6 +1570,7 @@ section {
       window.__codexComposerFold?.update(settings.composerAutoHide, settings.composerHideAfterSend);
     }
     function renderControls() {
+      replyLayout.render(settings);
       renderFoldControl();
       renderCommandControls();
       showWidth(settings.readingWidth);
@@ -1393,9 +1586,9 @@ section {
       renderTableDisclosure();
     }
     function renderSaveState() {
-      const state = saveState.dataset.state === "pending" ? "pending" : "saved";
+      const state = saveState.dataset.state;
       saveState.dataset.state = state;
-      saveStateText.textContent = t(state === "pending" ? "saving" : "saved");
+      saveStateText.textContent = t(state === "failed" ? "replySaveFailed" : state === "pending" ? "saving" : "saved");
     }
     function renderToolbarState() {
       undoButton.disabled = !past.length;
@@ -1412,11 +1605,7 @@ section {
       renderToolbarState();
     }
     function recordHistory() {
-      if (!historyReady) return;
-      past.push(preferenceSnapshot());
-      if (past.length > 50) past.shift();
-      future = [];
-      renderToolbarState();
+      historyBefore = historyReady ? preferenceSnapshot() : void 0;
     }
     let speedMode = "magpie";
     const metricLabel = (key2) => t({ ttft: "metricTtft", speed: "metricTps", cache: "metricCache", age: "metricAge" }[key2]);
@@ -1505,16 +1694,32 @@ section {
       window.__codexReadingWidth?.setTableCentered?.(settings.tableCentered);
       window.__codexReadingWidth?.setAssistantFontSize?.(settings.assistantFontSize);
       window.__codexReadingWidth?.setChatTitleCentered?.(settings.chatTitleCentered);
+      try {
+        window.__codexReplyLayout?.update(normalizeReplyPreferences(settings));
+      } catch {
+      }
       window.__codexTableSort?.setEnabled?.(settings.tableEnabled);
       window.__codexTableSort?.setDefaultMode?.(settings.tableSortMode);
       window.__codexWorkspaceTree?.setEnabled?.(settings.workspaceTreeEnabled);
       if (!historyReady) historyReady = true;
     }
     function queueSettings(patch) {
+      if (historyBefore) {
+        const difference = preferenceDifference(historyBefore, preferenceSnapshot());
+        if (Object.keys(difference.after).length) {
+          past.push(difference);
+          if (past.length > 50) past.shift();
+          future = [];
+        }
+        historyBefore = void 0;
+        renderToolbarState();
+      }
+      if (!Object.keys(patch).length) return;
       pendingSettings = {
         value: { ...pendingSettings?.value || {}, ...patch },
         revision: ++settingsRevision
       };
+      for (const key2 of Object.keys(patch)) pendingRevisions.set(key2, settingsRevision);
       saveState.dataset.state = "pending";
       renderSaveState();
     }
@@ -1582,15 +1787,18 @@ section {
       renderMetrics();
       queueSettings({ metricOrder: [...next] });
     }
-    function applySnapshot(value) {
+    function preferenceDifference(before, after) {
+      const keys = Object.keys(after);
+      const changed = keys.filter((key2) => JSON.stringify(before[key2]) !== JSON.stringify(after[key2]));
+      return {
+        before: Object.fromEntries(changed.map((key2) => [key2, before[key2]])),
+        after: Object.fromEntries(changed.map((key2) => [key2, after[key2]]))
+      };
+    }
+    function applyHistoryPatch(value) {
       applyPreferences(value);
-      window.__codexReadingWidth?.preview(settings.readingWidth);
-      window.__codexFileChanges?.setDefaultCollapsed?.(settings.fileChangesDefaultCollapsed);
-      queueSettings({
-        ...preferenceSnapshot(),
-        metricOrder: [...metricOrder],
-        metricVisible: { ...metricVisible }
-      });
+      if (Object.hasOwn(value, "readingWidth")) window.__codexReadingWidth?.preview(settings.readingWidth);
+      queueSettings(value);
       renderToolbarState();
     }
     function restoreDefaults() {
@@ -1601,17 +1809,27 @@ section {
       };
       if (samePreferences(preferenceSnapshot(), defaults)) return;
       recordHistory();
-      applySnapshot(defaults);
+      applyHistoryPatch(preferenceDifference(preferenceSnapshot(), defaults).after);
+    }
+    function traverseHistory(from, to, undoing) {
+      const entry = from.pop();
+      if (!entry) return;
+      const expected = undoing ? entry.after : entry.before;
+      const target = undoing ? entry.before : entry.after;
+      const current = preferenceSnapshot();
+      const keys = Object.keys(target).filter((key2) => JSON.stringify(current[key2]) === JSON.stringify(expected[key2]));
+      if (keys.length) {
+        const take = (values) => Object.fromEntries(keys.map((key2) => [key2, values[key2]]));
+        to.push({ before: take(entry.before), after: take(entry.after) });
+        applyHistoryPatch(take(target));
+      }
+      renderToolbarState();
     }
     function undo() {
-      if (!past.length) return;
-      future.push(preferenceSnapshot());
-      applySnapshot(past.pop());
+      traverseHistory(past, future, true);
     }
     function redo() {
-      if (!future.length) return;
-      past.push(preferenceSnapshot());
-      applySnapshot(future.pop());
+      traverseHistory(future, past, false);
     }
     function openPanel() {
       panel.hidden = false;
@@ -2026,6 +2244,7 @@ section {
       renderCommandControls();
       title.textContent = t("interfaceSettings");
       widthLabel.textContent = t("readingWidth");
+      replyLayout.localize();
       assistantFontLabel.textContent = t("assistantFontSize");
       chatTitleCenteredLabel.textContent = t("chatTitleCentered");
       workspaceTreeLabel.textContent = t("workspaceTree.title");
@@ -2368,9 +2587,22 @@ section {
       settingsOpen: () => !panel.hidden,
       settingsRequest: () => pendingSettings,
       settingsAck(value) {
-        if (value && pendingSettings?.revision === value.revision) {
-          pendingSettings = null;
-          saveState.dataset.state = "saved";
+        if (!value || !pendingSettings) return;
+        const accepted = value.value ?? (pendingSettings.revision === value.revision ? pendingSettings.value : {});
+        const remaining = { ...pendingSettings.value };
+        for (const key2 of Object.keys(accepted)) {
+          if ((pendingRevisions.get(key2) ?? Infinity) > value.revision) continue;
+          delete remaining[key2];
+          pendingRevisions.delete(key2);
+          if (key2 === "readingWidth" && typeof accepted[key2] === "number") window.__codexReadingWidth?.settle(accepted[key2]);
+        }
+        pendingSettings = Object.keys(remaining).length ? { ...pendingSettings, value: remaining } : null;
+        saveState.dataset.state = pendingSettings ? "pending" : "saved";
+        renderSaveState();
+      },
+      settingsFailed(revision) {
+        if (pendingSettings?.revision === revision) {
+          saveState.dataset.state = "failed";
           renderSaveState();
         }
       },

@@ -185,6 +185,41 @@ async function finish(child){
       const {x,y,width}=e.parentElement.getBoundingClientRect();return {x,y,width};
     })));
     check('font-row-is-first-and-number-fields-are-equally-wide',fontField.y<widthField.y&&fontField.x===widthField.x&&fontField.width===widthField.width);
+    const replyToggle=page=>page.locator('#reply-layout-toggle');
+    check('reply-layout-starts-collapsed-and-native',await replyToggle(p1).getAttribute('aria-expanded')==='false'&&
+      await p1.locator('#fixture-reply[data-bc-reply-style]').count()===0);
+    await replyToggle(p1).click();
+    check('reply-spacing-label-and-segments-share-a-row',await p1.locator('#replyIndent-label').evaluate(e=>{
+      const a=e.getBoundingClientRect(),b=e.nextElementSibling.getBoundingClientRect();
+      return Math.abs((a.top+a.bottom-b.top-b.bottom)/2)<2&&b.left>=a.right;
+    }));
+    const choice=(page,key,value)=>page.locator('label:has(input[name="'+key+'"][value="'+value+'"])');
+    const replyState=(page,key,value)=>page.evaluate(([key,value])=>window.__codexComposerHud.snapshot().preferences[key]===value,[key,value]);
+    const bothReply=async(key,value)=>read(settingsPath)[key]===value&&await replyState(p1,key,value)&&await replyState(p2,key,value);
+    await choice(p1,'replyDivider','compact').click();
+    await until(()=>bothReply('replyDivider','compact'),'reply divider saved and synced');
+    await p2.locator('#metrics').evaluate(node=>node.click());
+    await replyToggle(p2).evaluate(node=>node.click());
+    await choice(p2,'replyStyle','tree').evaluate(node=>node.click());
+    await until(()=>bothReply('replyStyle','tree'),'reply style saved and synced independently');
+    check('tree-variants-are-conditional',await p1.locator('#reply-tree option').count()===7&&await p1.locator('#reply-tree').isVisible()&&
+      await p1.locator('#fixture-reply').getAttribute('data-bc-reply-indent')==='native');
+    await p1.locator('#undo').click();
+    await until(()=>bothReply('replyDivider','native'),'reply divider undo saved and synced');
+    check('undo-does-not-overwrite-other-window-style',await bothReply('replyStyle','tree'));
+    await p1.locator('#redo').click();
+    await until(()=>bothReply('replyDivider','compact'),'reply divider redo saved and synced');
+    await p1.locator('#reply-tree').selectOption('twotone');
+    await until(()=>bothReply('replyTree','twotone'),'tree variant saves');
+    await choice(p1,'replyStyle','stepped').click();
+    await until(()=>bothReply('replyStyle','stepped'),'stepped dots saves');
+    check('unused-tree-and-line-options-hide-but-remember-preference',!await p1.locator('#reply-tree').isVisible()&&
+      !await p1.locator('#reply-line-row').isVisible()&&await bothReply('replyTree','twotone'));
+    await p1.locator('#reply-reset').click();
+    await until(async()=>await bothReply('replyStyle','native')&&await bothReply('replyDivider','native')&&
+      await bothReply('replyTree','dot')&&await p1.locator('#fixture-reply[data-bc-reply-style]').count()===0,'reply reset restores native layout');
+    check('reply-reset-leaves-other-prefs-alone',read(settingsPath).readingWidth===1232&&read(settingsPath).workspaceTreeEnabled===true);
+    await replyToggle(p1).click();
     const foldToggle=p1.getByRole('button',{name:'隐藏输入框',exact:true});
     const foldMaster=p1.getByRole('switch',{name:'隐藏输入框',exact:true});
     const foldControl=p1.getByRole('radiogroup',{name:'隐藏样式'});

@@ -15,7 +15,7 @@ test('source and runtime packaging keep the development boundary',async()=>{
   for(const file of ['tsconfig.json','src/native/BetterCodexNative.cs','src/app/PortableLauncher.cs','scripts/check.mjs']){
     assert.ok(source.includes(file));assert.ok(!runtime.includes(file));
   }
-  for(const file of ['src/generated/native/BetterCodexNative.exe','src/native/codex.ico','src/app/portable-bootstrap.cjs','src/lifecycle/diagnostics/StartupCheckDialog.cs','src/app/supervisor.cjs','src/runtime/controller.cjs'])
+  for(const file of ['src/generated/native/BetterCodexNative.exe','src/native/codex.ico','src/app/portable-bootstrap.cjs','src/lifecycle/diagnostics/StartupCheckDialog.cs','src/app/supervisor.cjs','src/runtime/controller.cjs','src/generated/ui/reply-layout.js','src/platform/settings/reply-layout.json'])
     assert.ok(runtime.includes(file),file);
   assert.ok(runtime.some(f=>f.startsWith('src/generated/ui/')));
   assert.ok(source.some(f=>/^src\/features\/.*\/ui\/.*\.css$/.test(f)));

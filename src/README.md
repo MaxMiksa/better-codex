@@ -17,7 +17,7 @@
 | 特性目录 | 职责 | 说明 |
 | --- | --- | --- |
 | `statistics/` | 输入区统计条（TTFT/TPS/缓存/时效）、统一设置面板与会话采集 | [statistics](features/statistics/README.md) |
-| `reading/` | 正文宽度、AI 回复字号、聊天标题居中、路径栏防抖、表格排版与排序 | [reading](features/reading/README.md) |
+| `reading/` | 正文宽度、AI 回复字号与排版、聊天标题居中、路径栏防抖、表格排版与排序 | [reading](features/reading/README.md) |
 | `command-menu/` | `/` 横排命令分组、Skills 显隐与三列菜单、Prompt 快捷插入 | [command-menu](features/command-menu/README.md) |
 | `composer-fold/` | 输入框最小化/完全隐藏、首键中文组字与展开动画 | [composer-fold](features/composer-fold/README.md) |
 | `ai-rename/` | 侧栏与 `/` 入口的单条及项目批量 AI 重命名 | [ai-rename](features/ai-rename/README.md) |

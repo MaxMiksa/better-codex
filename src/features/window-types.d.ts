@@ -36,7 +36,8 @@ export interface CommandCatalogApi {
 export interface ComposerHudApi {
   settingsOpen(): boolean;
   settingsRequest(): { value: Record<string, unknown>; revision: number } | null;
-  settingsAck(value?: { revision: number } | null): void;
+  settingsAck(value?: { revision: number; value?: Record<string, unknown> } | null): void;
+  settingsFailed(revision: number): void;
   settingsState(value: Record<string, unknown>): void;
   readingRequest(): { value: number; revision: number } | null;
   readingAck(value?: { revision: number; value: number } | null): void;
@@ -144,6 +145,7 @@ declare global {
     __codexHudI18n?: BetterCodexI18n;
     __codexComposerHud?: ComposerHudApi;
     __codexReadingWidth?: ReadingWidthApi;
+    __codexReplyLayout?: { update(value: Record<string, unknown>): void; remove(): void };
     __codexTableSort?: TableSortApi;
     __codexFileChanges?: FileChangesApi;
     __codexCustomAccent?: CustomAccentApi;

@@ -322,6 +322,61 @@ html{font-size:16px;--thread-content-max-width:48rem}body{margin:0}
   check('file-path-still-compacts-when-panel-narrows',JSON.stringify(await samplePath())==='[true]');
   await page.evaluate(()=>window.__codexReadingWidth.remove());
   check('stop-restores-native-file-path-layout',await page.locator('#codex-hud-file-path-width').count()===0&&await page.locator('nav').evaluate(e=>getComputedStyle(e).flexGrow)==='0');
+  await page.setContent(`<style>ul{padding-inline-start:26px} hr{margin-block:24px}</style>
+    <div class="thread-scroll-container" style="width:700px">
+      <div id="layout-reply" data-markdown-text-style="assistant-message">
+        <h3>First</h3><p id="layout-body">Details</p>
+        <ul id="layout-list"><li>Parent<ol start="4" id="layout-nested"><li>Nested</li></ol></li></ul>
+        <ul class="contains-task-list"><li><input id="layout-task" type="checkbox">Task</li></ul>
+        <hr id="layout-divider"><h4>Second</h4><pre>code</pre><div data-markdown-table>wide block</div><p id="layout-after">Outside</p>
+      </div>
+      <div data-conversation-print><div data-markdown-text-style="assistant-message"><h3>Print only</h3></div></div>
+      <div data-markdown-text-style="user-message"><h3>User only</h3></div>
+    </div>`);
+  await page.evaluate(fs.readFileSync(path.join(__dirname,'../../src/generated/ui/reply-layout.js'),'utf8'));
+  const layout=value=>page.evaluate(value=>window.__codexReplyLayout.update(value),value);
+  const nativePadding=await page.locator('#layout-list').evaluate(node=>getComputedStyle(node).paddingInlineStart);
+  const originalText=await page.locator('#layout-reply').innerText();
+  await layout({replyStyle:'tree',replyDivider:'compact',replyTree:'dashed'});
+  const cssValue=(selector,key,pseudo)=>page.locator(selector).evaluate((node,[key,pseudo])=>getComputedStyle(node,pseudo)[key],[key,pseudo]);
+  check('tree-with-native-indentation-and-independent-compact-divider',
+   await cssValue('#layout-list','paddingInlineStart')===nativePadding&&await cssValue('#layout-nested li','borderInlineStartStyle','::before')==='dashed'&&
+   parseFloat(await cssValue('#layout-divider','marginBlockStart'))<24);
+  const looks=[];
+  for(const replyTree of ['dot','rounded','soft','sweep','dashed','twotone','sharp']){
+   await layout({replyStyle:'tree',replyTree});
+   looks.push(await page.locator('#layout-nested li').evaluate(node=>{
+    const a=getComputedStyle(node,'::before');
+    return [a.borderEndStartRadius,a.borderBlockEndStyle,a.borderBlockEndColor,a.inlineSize,a.backgroundImage].join('|');
+   }));
+  }
+  check('all-seven-tree-shapes-are-visually-distinct',new Set(looks).size===7);
+  await layout({replyIndent:'pronounced'});
+  check('indent-only-keeps-native-decoration-and-divider',await cssValue('#layout-nested li','borderInlineStartStyle','::before')==='none'&&
+   await cssValue('#layout-divider','marginBlockStart')==='24px'&&await cssValue('#layout-list','paddingInlineStart')!==nativePadding);
+  for(const replyStyle of ['guides','accent','cards','stepped','numbered']){
+   await layout({replyStyle});
+   check('style-applies-'+replyStyle,await page.locator('#layout-reply').getAttribute('data-bc-reply-style')===replyStyle);
+  }
+  const selection=await page.locator('#layout-reply').evaluate(node=>{
+   const range=document.createRange();range.selectNodeContents(node);
+   const sel=getSelection();sel.removeAllRanges();sel.addRange(range);
+   const text=String(sel);sel.removeAllRanges();return text;
+  });
+  check('numbering-does-not-enter-selection-and-excluded-blocks-stay-native',!selection.includes('01')&&
+   await page.locator('#layout-reply').innerText()===originalText&&await page.locator('[data-bc-reply-style]').count()===1&&
+   await page.locator('pre,[data-markdown-table],#layout-after').evaluateAll(nodes=>nodes.every(n=>!n.hasAttribute('data-bc-reply-part'))));
+  await page.locator('#layout-task').check();
+  check('task-and-ordered-list-semantics-are-retained',await page.locator('#layout-task').isChecked()&&await page.locator('#layout-nested').getAttribute('start')==='4');
+  await page.locator('#layout-reply').evaluate(node=>node.insertAdjacentHTML('beforeend','<h3>Streamed</h3><p id="streamed">Text</p>'));
+  await page.waitForFunction(()=>document.querySelector('#streamed')?.getAttribute('data-bc-reply-part')==='body');
+  await page.locator('.thread-scroll-container').evaluate(node=>node.style.width='400px');
+  await page.waitForFunction(()=>document.querySelector('#layout-reply').hasAttribute('data-bc-reply-narrow'));
+  check('streaming-and-narrow-panels-update-without-changing-preferences',await page.locator('#layout-reply').getAttribute('data-bc-reply-style')==='numbered');
+  await layout({});check('native-fully-removes-reply-markers-and-style',
+   await page.locator('#better-codex-reply-layout,[data-bc-reply-style],[data-bc-reply-part],[data-bc-reply-narrow]').count()===0);
+  await layout({replyStyle:'guides'});await page.evaluate(()=>window.__codexReplyLayout.remove());
+  check('reply-layout-remove-cleans-up',await page.locator('#better-codex-reply-layout,[data-bc-reply-style],[data-bc-reply-part]').count()===0);
   const dimensions=({width,height,columns})=>({width,height,columns});
   console.log(JSON.stringify({scope:'synthetic Edge layout',passed:results.length,results,comparison:{before:dimensions(before),after:dimensions(after)}}));
  }finally{await browser.close();}
