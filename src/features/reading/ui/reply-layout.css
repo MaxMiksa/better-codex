@@ -1,153 +1,258 @@
+/* Reply-only decoration. Spacing choices and style geometry are separate. */
 [data-bc-reply-style] {
   --bc-reply-accent: var(--codex-base-accent, var(--color-background-composer-primary, currentColor));
   --bc-reply-surface: var(--color-surface, Canvas);
   --bc-reply-ink: var(--color-text, CanvasText);
-  --bc-reply-rail: color-mix(in oklab, var(--bc-reply-ink) 30%, var(--bc-reply-surface));
-  --bc-reply-tint: color-mix(in oklab, var(--bc-reply-accent) 58%, var(--bc-reply-surface));
+  --bc-reply-rail: color-mix(in oklab, var(--bc-reply-ink) 27%, var(--bc-reply-surface));
+  --bc-reply-muted: color-mix(in oklab, var(--bc-reply-ink) 55%, var(--bc-reply-surface));
+  --bc-reply-tint: color-mix(in oklab, var(--bc-reply-accent) 76%, var(--bc-reply-surface));
+  --bc-reply-card: color-mix(in oklab, var(--bc-reply-ink) 4%, var(--bc-reply-surface));
+  --bc-reply-edge: color-mix(in oklab, var(--bc-reply-ink) 15%, var(--bc-reply-surface));
   --bc-reply-stroke: 1.5px;
-  --bc-reply-heading-step: 0px;
-  --bc-reply-list-step: 0px;
-  --bc-reply-divider-gap: 0px;
+  --bc-reply-extra: 0px;
+  --bc-reply-nest: 0px;
+  --bc-reply-pad: clamp(12px, .88em, 18px);
+  --bc-reply-space: .34em;
   counter-reset: bc-reply-section;
 }
 [data-bc-reply-line="thin"] { --bc-reply-stroke: 1px; }
 [data-bc-reply-line="bold"] { --bc-reply-stroke: 2px; }
-[data-bc-reply-indent="moderate"] { --bc-reply-heading-step: .58em; --bc-reply-list-step: .35em; }
-[data-bc-reply-indent="pronounced"] { --bc-reply-heading-step: .95em; --bc-reply-list-step: .65em; }
-[data-bc-reply-indent="moderate"][data-bc-reply-narrow] { --bc-reply-heading-step: .32em; --bc-reply-list-step: .16em; }
-[data-bc-reply-indent="pronounced"][data-bc-reply-narrow] { --bc-reply-heading-step: .52em; --bc-reply-list-step: .31em; }
-[data-bc-reply-depth="0"] { --bc-reply-depth: 0; }
-[data-bc-reply-depth="1"] { --bc-reply-depth: 1; }
-[data-bc-reply-depth="2"] { --bc-reply-depth: 2; }
-[data-bc-reply-depth="3"] { --bc-reply-depth: 3; }
+[data-bc-reply-indent="moderate"] { --bc-reply-extra: .34em; --bc-reply-nest: .47em; }
+[data-bc-reply-indent="pronounced"] { --bc-reply-extra: .75em; --bc-reply-nest: .85em; }
+[data-bc-reply-indent="moderate"][data-bc-reply-narrow] { --bc-reply-extra: .16em; --bc-reply-nest: .26em; }
+[data-bc-reply-indent="pronounced"][data-bc-reply-narrow] { --bc-reply-extra: .38em; --bc-reply-nest: .49em; }
+[data-bc-reply-style][data-bc-reply-narrow] { --bc-reply-pad: .65em; }
+[data-bc-reply-depth="0"] { --bc-section-depth: 0; }
+[data-bc-reply-depth="1"] { --bc-section-depth: 1; }
+[data-bc-reply-depth="2"] { --bc-section-depth: 2; }
 
-[data-bc-reply-style][data-bc-reply-indent]:not([data-bc-reply-indent="native"]) > [data-bc-reply-depth] {
-  margin-inline-start: calc(var(--bc-reply-depth) * var(--bc-reply-heading-step));
+[data-bc-reply-style]:not([data-bc-reply-indent="native"]) [data-bc-reply-list]:not(:has(> li:not([data-bc-reply-row]))) {
+  padding-inline-start: calc(1.52em + var(--bc-reply-extra));
 }
-[data-bc-reply-style][data-bc-reply-indent]:not([data-bc-reply-indent="native"]) > :is(ul,ol):not(.contains-task-list):not(:has(input[type="checkbox"])) {
-  padding-inline-start: calc(1.625em + var(--bc-reply-list-step));
+[data-bc-reply-style]:not([data-bc-reply-indent="native"]) [data-bc-reply-list-depth="0"]:not(:has(> li:not([data-bc-reply-row]))) {
+  padding-inline-start: calc(1.7em + var(--bc-reply-extra));
 }
-[data-bc-reply-style][data-bc-reply-indent]:not([data-bc-reply-indent="native"]) > :is(ul,ol) :is(ul,ol):not(.contains-task-list):not(:has(input[type="checkbox"])) {
-  padding-inline-start: calc(1.5em + var(--bc-reply-list-step));
-}
-[data-bc-reply-style][data-bc-reply-indent]:not([data-bc-reply-indent="native"])[data-bc-reply-narrow] > :is(ul,ol) :is(ul,ol) :is(ul,ol):not(.contains-task-list):not(:has(input[type="checkbox"])) {
-  padding-inline-start: 1.1em;
-}
+[data-bc-reply-divider="moderate"] [data-bc-reply-rule] { margin-block: .9em; }
+[data-bc-reply-divider="compact"] [data-bc-reply-rule] { margin-block: .42em; }
 
-[data-bc-reply-divider="moderate"] { --bc-reply-divider-gap: .9em; }
-[data-bc-reply-divider="compact"] { --bc-reply-divider-gap: .42em; }
-[data-bc-reply-divider]:not([data-bc-reply-divider="native"]) > hr { margin-block: var(--bc-reply-divider-gap); }
-
-[data-bc-reply-style="guides"] > [data-bc-reply-part="body"],
-[data-bc-reply-style="accent"] > [data-bc-reply-part],
-[data-bc-reply-style="numbered"] > [data-bc-reply-part] {
+/* Use a common gutter across all blocks in a section; cap each uninterrupted run. */
+[data-bc-reply-style] > [data-bc-reply-part] {
+  margin-inline-start: calc(var(--bc-section-depth) * var(--bc-reply-nest));
+}
+[data-bc-reply-style="native"] > [data-bc-reply-part="body"] {
+  margin-inline-start: calc((var(--bc-section-depth) + 1) * var(--bc-reply-nest));
+}
+[data-bc-reply-style]:is([data-bc-reply-style="guides"],[data-bc-reply-style="accent"],[data-bc-reply-style="numbered"],[data-bc-reply-style="cards"]) > [data-bc-reply-part="body"] {
   position: relative;
+  margin-block: 0;
+  padding-block: var(--bc-reply-space);
+  padding-inline-start: calc(var(--bc-reply-pad) + var(--bc-reply-extra));
 }
+[data-bc-reply-style]:is([data-bc-reply-style="guides"],[data-bc-reply-style="accent"],[data-bc-reply-style="numbered"],[data-bc-reply-style="cards"]) > :is(ul,ol)[data-bc-reply-part="body"] {
+  padding-inline-start: calc(var(--bc-reply-pad) + var(--bc-reply-extra) + 1.48em);
+}
+[data-bc-reply-style]:is([data-bc-reply-style="guides"],[data-bc-reply-style="accent"],[data-bc-reply-style="numbered"],[data-bc-reply-style="cards"]) > [data-bc-reply-part="body"]:is([data-bc-reply-position="last"],[data-bc-reply-position="single"]) {
+  margin-block-end: .64em;
+}
+[data-bc-reply-style="guides"] > [data-bc-reply-part="head"]:is([data-bc-reply-position="first"]),
+[data-bc-reply-style="numbered"] > [data-bc-reply-part="head"]:is([data-bc-reply-position="first"]) { margin-block-end: .3em; }
+
 [data-bc-reply-style="guides"] > [data-bc-reply-part="body"]::before,
 [data-bc-reply-style="accent"] > [data-bc-reply-part]::before,
 [data-bc-reply-style="numbered"] > [data-bc-reply-part="body"]::before {
   content: "";
   position: absolute;
   pointer-events: none;
-  inset-inline-start: -.47em;
-  inset-block: .02em -.3em;
-  border-inline-start: var(--bc-reply-stroke) solid var(--bc-reply-rail);
+  inset-inline-start: 0;
+  inset-block: 0;
+  inline-size: var(--bc-reply-stroke);
+  background: var(--bc-section-rail, var(--bc-reply-rail));
 }
-[data-bc-reply-style] > [data-bc-reply-end]::before { inset-block-end: .05em; }
-[data-bc-reply-style="accent"] > [data-bc-reply-part]::before {
-  border-color: var(--bc-reply-tint);
-  border-inline-start-width: calc(var(--bc-reply-stroke) + .5px);
+[data-bc-reply-style] > [data-bc-reply-position="first"]::before { border-start-start-radius: 2px; }
+[data-bc-reply-style] > [data-bc-reply-position="last"]::before { border-end-start-radius: 2px; }
+[data-bc-reply-style="accent"] > [data-bc-reply-part="head"] {
+  position: relative;
+  margin-block-end: 0;
+  padding-block: .12em .25em;
+  padding-inline-start: calc(var(--bc-reply-pad) + var(--bc-reply-extra));
 }
-[data-bc-reply-style="accent"] > [data-bc-reply-depth="3"]::before { border-color: var(--bc-reply-rail); }
+[data-bc-reply-style="accent"] > [data-bc-reply-part] { --bc-section-rail: var(--bc-reply-tint); }
+[data-bc-reply-style="accent"] > [data-bc-reply-part]:not([data-bc-reply-depth="0"]) { --bc-section-rail: var(--bc-reply-rail); }
+[data-bc-reply-style="accent"] > [data-bc-reply-part]::before { inline-size: calc(var(--bc-reply-stroke) + .5px); }
+[data-bc-reply-style="accent"] > [data-bc-reply-part][data-bc-reply-position="single"]::before { border-radius: 2px; }
 
 [data-bc-reply-style="cards"] > [data-bc-reply-part] {
-  border-radius: 5px;
-  background: color-mix(in oklab, var(--bc-reply-ink) 5%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--bc-reply-ink) 9%, transparent);
-  padding-inline: .38em;
-}
-[data-bc-reply-style="cards"] > [data-bc-reply-part="body"]:is(ul,ol) {
-  padding-inline-start: calc(1.625em + var(--bc-reply-list-step));
+  background: var(--bc-reply-card);
+  border-inline: 1px solid var(--bc-reply-edge);
+  padding-inline-end: var(--bc-reply-pad);
 }
 [data-bc-reply-style="cards"] > [data-bc-reply-part="head"] {
-  background: color-mix(in oklab, var(--bc-reply-ink) 8%, transparent);
+  margin-block: .65em 0;
+  padding: .57em var(--bc-reply-pad) .12em calc(var(--bc-reply-pad) + var(--bc-reply-extra));
+}
+[data-bc-reply-style="cards"] > :is([data-bc-reply-position="first"],[data-bc-reply-position="single"]) {
+  border-block-start: 1px solid var(--bc-reply-edge);
+  border-start-start-radius: 9px;
+  border-start-end-radius: 9px;
+}
+[data-bc-reply-style="cards"] > :is([data-bc-reply-position="last"],[data-bc-reply-position="single"]) {
+  border-block-end: 1px solid var(--bc-reply-edge);
+  border-end-start-radius: 9px;
+  border-end-end-radius: 9px;
+  padding-block-end: .62em;
 }
 
-[data-bc-reply-style="numbered"] > [data-bc-reply-part="head"] { counter-increment: bc-reply-section; }
+[data-bc-reply-style="numbered"] > [data-bc-reply-part="head"] {
+  counter-increment: bc-reply-section;
+  position: relative;
+  padding-inline-start: calc(32px + var(--bc-reply-extra));
+}
 [data-bc-reply-style="numbered"] > [data-bc-reply-part="head"]::before {
   content: counter(bc-reply-section, decimal-leading-zero) / "";
-  display: inline-block;
-  margin-inline-end: .55em;
-  padding: .05em .28em;
-  border-radius: 4px;
-  background: color-mix(in oklab, var(--bc-reply-accent) 17%, transparent);
-  font-size: .7em;
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block-start: .47rem;
+  display: grid;
+  place-items: center;
+  min-inline-size: 22px;
+  min-block-size: 18px;
+  border-radius: 5px;
+  background: color-mix(in oklab, var(--bc-reply-accent) 18%, var(--bc-reply-surface));
+  color: color-mix(in oklab, var(--bc-reply-accent) 72%, var(--bc-reply-ink));
+  font-size: 11px;
+  font-weight: 650;
   font-variant-numeric: tabular-nums;
   user-select: none;
+  pointer-events: none;
 }
-[data-bc-reply-style="numbered"] > [data-bc-reply-part="body"]::before { border-inline-start-style: dashed; }
-
-[data-bc-reply-style="guides"] > :is(ul,ol) :is(ul,ol):not(.contains-task-list):not(:has(input[type="checkbox"])) {
-  border-inline-start: var(--bc-reply-stroke) solid var(--bc-reply-tint);
-}
-[data-bc-reply-style="guides"][data-bc-reply-narrow] > :is(ul,ol) :is(ul,ol) :is(ul,ol) { border-inline-start-color: transparent; }
-[data-bc-reply-style="stepped"] > [data-bc-reply-part="head"] {
-  text-decoration: underline dotted var(--bc-reply-rail);
-  text-underline-offset: .22em;
-}
-[data-bc-reply-style="stepped"] :is(ul:not(.contains-task-list):not(:has(> li > input[type="checkbox"], > li > p > input[type="checkbox"]))) > li::marker {
-  color: var(--bc-reply-tint);
-}
-[data-bc-reply-style="stepped"] > :is(ul,ol) ul:not(.contains-task-list):not(:has(> li > input[type="checkbox"], > li > p > input[type="checkbox"])) > li::marker {
-  content: "◦  ";
-  color: var(--bc-reply-rail);
-}
-[data-bc-reply-style="stepped"] > :is(ul,ol) :is(ul,ol) ul:not(.contains-task-list):not(:has(> li > input[type="checkbox"], > li > p > input[type="checkbox"])) > li::marker {
-  content: "▪  ";
+[data-bc-reply-style="numbered"] > [data-bc-reply-part="body"] { margin-inline-start: calc(10px + var(--bc-section-depth) * var(--bc-reply-nest)); }
+[data-bc-reply-style="numbered"] > [data-bc-reply-part="body"]::before {
+  background: none;
+  border-inline-start: var(--bc-reply-stroke) dashed var(--bc-reply-rail);
 }
 
-[data-bc-reply-style="tree"] {
-  --bc-tree-radius: .36em;
-  --bc-tree-branch: .54em;
-  --bc-tree-style: solid;
-  --bc-tree-curve: var(--bc-reply-rail);
+[data-bc-reply-style="guides"] [data-bc-reply-list="ul"] > [data-bc-reply-row]::marker { content: "●  "; color: var(--bc-reply-accent); font-size: .73em; }
+[data-bc-reply-style="guides"] [data-bc-reply-list]:not([data-bc-reply-list-depth="0"]) {
+  border-inline-start: var(--bc-reply-stroke) solid var(--bc-reply-rail);
 }
-[data-bc-reply-tree="soft"] { --bc-tree-radius: .55em; --bc-tree-curve: var(--bc-reply-tint); }
-[data-bc-reply-tree="sweep"] { --bc-tree-radius: .82em; --bc-tree-branch: .8em; }
-[data-bc-reply-tree="dashed"] { --bc-tree-style: dashed; }
-[data-bc-reply-tree="twotone"] { --bc-tree-curve: var(--bc-reply-tint); }
-[data-bc-reply-tree="sharp"] { --bc-tree-radius: 0em; }
-[data-bc-reply-style="tree"] > :is(ul,ol) :is(ul,ol):not(.contains-task-list):not(:has(input[type="checkbox"])) {
-  --bc-tree-gutter: -1.38em;
+[data-bc-reply-style="guides"] [data-bc-reply-list="ul"]:not([data-bc-reply-list-depth="0"]) > [data-bc-reply-row]::marker {
+  content: "○  ";
+  color: var(--bc-reply-muted);
 }
-[data-bc-reply-style="tree"] > :is(ul,ol) ol:not(.contains-task-list):not(:has(input[type="checkbox"])) {
-  --bc-tree-gutter: -1.75em;
+[data-bc-reply-style="guides"] [data-bc-reply-list="ol"] > [data-bc-reply-row]::marker { color: var(--bc-reply-tint); }
+[data-bc-reply-style="guides"][data-bc-reply-narrow] [data-bc-reply-list-depth="2"] { border-inline-start: 0; }
+
+[data-bc-reply-style="stepped"] { --bc-step: .62em; }
+[data-bc-reply-style="stepped"][data-bc-reply-narrow] { --bc-step: .38em; }
+[data-bc-reply-style="stepped"] > [data-bc-reply-part] {
+  margin-inline-start: calc(var(--bc-section-depth) * (var(--bc-step) + var(--bc-reply-nest)));
 }
-[data-bc-reply-style="tree"] > :is(ul,ol) :is(ul,ol):not(.contains-task-list):not(:has(input[type="checkbox"])) > li {
-  position: relative;
+[data-bc-reply-style="stepped"] > [data-bc-reply-part="body"] {
+  margin-inline-start: calc((var(--bc-section-depth) + 1) * (var(--bc-step) + var(--bc-reply-nest)));
 }
-[data-bc-reply-style="tree"] > :is(ul,ol) :is(ul,ol):not(.contains-task-list):not(:has(input[type="checkbox"])) > li::before {
+[data-bc-reply-style="stepped"] > [data-bc-reply-part="head"] { position: relative; padding-inline-start: .56em; }
+[data-bc-reply-style="stepped"] > [data-bc-reply-part="head"]::before {
   content: "";
   position: absolute;
+  inset-inline-start: 0;
+  inset-block-start: .24em;
+  inline-size: 4px;
+  block-size: .92em;
+  border-radius: 4px;
+  background: var(--bc-reply-tint);
   pointer-events: none;
-  inset-inline-start: var(--bc-tree-gutter);
-  inset-block-start: -.12em;
-  inline-size: var(--bc-tree-branch);
-  block-size: .65em;
-  border-inline-start: var(--bc-reply-stroke) var(--bc-tree-style) var(--bc-tree-curve);
-  border-block-end: var(--bc-reply-stroke) var(--bc-tree-style) var(--bc-tree-curve);
+}
+[data-bc-reply-style="stepped"] > [data-bc-reply-part="head"]:not([data-bc-reply-depth="0"])::before {
+  background: var(--bc-reply-muted);
+  inline-size: 3px;
+}
+[data-bc-reply-style="stepped"] [data-bc-reply-list="ul"] > [data-bc-reply-row]::marker { content: "●  "; color: var(--bc-reply-accent); font-size: .73em; }
+[data-bc-reply-style="stepped"] [data-bc-reply-list="ul"][data-bc-reply-list-depth="1"] > [data-bc-reply-row]::marker { content: "◦  "; color: var(--bc-reply-muted); font-size: 1em; }
+[data-bc-reply-style="stepped"] [data-bc-reply-list="ul"][data-bc-reply-list-depth="2"] > [data-bc-reply-row]::marker { content: "–  "; color: var(--bc-reply-muted); font-size: .9em; }
+
+/* Tree geometry starts at the first list level, regardless of wrappers or the spacing setting. */
+[data-bc-reply-style="tree"] {
+  --bc-tree-radius: 9px;
+  --bc-tree-width: 14px;
+  --bc-tree-height: 15px;
+  --bc-tree-top: -2px;
+  --bc-tree-left: -14px;
+  --bc-tree-ul-pad: 8px;
+  --bc-tree-list-indent: 22px;
+  --bc-tree-stroke-style: solid;
+}
+[data-bc-reply-tree="dot"] { --bc-tree-radius: 10px; --bc-tree-width: 15px; --bc-tree-ul-pad: 15px; }
+[data-bc-reply-tree="soft"] { --bc-tree-radius: 11px; --bc-tree-width: 15px; --bc-tree-height: 16px; --bc-tree-top: -3px; --bc-tree-ul-pad: 14px; }
+[data-bc-reply-tree="sweep"] { --bc-tree-radius: 15px; --bc-tree-width: 21px; --bc-tree-height: 17px; --bc-tree-top: -4px; --bc-tree-left: -18px; --bc-tree-ul-pad: 10px; --bc-tree-list-indent: 26px; }
+[data-bc-reply-tree="dashed"] { --bc-tree-stroke-style: dashed; }
+[data-bc-reply-tree="twotone"] { --bc-tree-radius: 11px; --bc-tree-width: 16px; --bc-tree-ul-pad: 10px; }
+[data-bc-reply-tree="sharp"] { --bc-tree-radius: 0px; --bc-tree-width: 12px; --bc-tree-left: -13px; --bc-tree-ul-pad: 7px; }
+[data-bc-reply-style="tree"][data-bc-reply-narrow] { --bc-tree-list-indent: 18px; }
+[data-bc-reply-style="tree"]:is([data-bc-reply-indent]) [data-bc-reply-list]:not(:has(> li:not([data-bc-reply-row]))) {
+  padding-inline-start: calc(var(--bc-tree-list-indent) + var(--bc-reply-extra));
+}
+[data-bc-reply-style="tree"]:is([data-bc-reply-indent]) [data-bc-reply-list="ol"]:not(:has(> li:not([data-bc-reply-row]))) {
+  padding-inline-start: calc(max(2.6em, var(--bc-tree-list-indent)) + var(--bc-reply-extra));
+}
+[data-bc-reply-style="tree"] [data-bc-reply-list] {
+  --bc-tree-paint: var(--bc-reply-rail);
+  --bc-tree-hook-left: var(--bc-tree-left);
+}
+[data-bc-reply-style="tree"] [data-bc-reply-list="ol"] { --bc-tree-hook-left: -2.05em; }
+[data-bc-reply-tree="soft"] [data-bc-reply-list] { --bc-tree-paint: color-mix(in oklab, var(--bc-reply-ink) 22%, var(--bc-reply-surface)); }
+[data-bc-reply-tree="sweep"] [data-bc-reply-list-depth="0"],
+[data-bc-reply-tree="twotone"] [data-bc-reply-list-depth="0"] { --bc-tree-paint: var(--bc-reply-tint); }
+[data-bc-reply-style="tree"] [data-bc-reply-list] > [data-bc-reply-row] {
+  position: relative;
+  margin-block: 0;
+  padding-block-end: .22em;
+}
+[data-bc-reply-style="tree"] [data-bc-reply-row] > p:first-child { margin-block-start: 0; }
+[data-bc-reply-style="tree"] [data-bc-reply-row="ul"] { padding-inline-start: var(--bc-tree-ul-pad); }
+[data-bc-reply-style="tree"] [data-bc-reply-row="ul"]::marker { content: ""; }
+[data-bc-reply-style="tree"] [data-bc-reply-row="ol"]::marker { color: var(--bc-reply-tint); font-weight: 600; }
+[data-bc-reply-style="tree"] [data-bc-reply-row]::before,
+[data-bc-reply-style="tree"] [data-bc-reply-row][data-bc-reply-next]::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: var(--bc-tree-hook-left);
+  pointer-events: none;
+  box-sizing: border-box;
+}
+[data-bc-reply-style="tree"] [data-bc-reply-row]::before {
+  inset-block-start: var(--bc-tree-top);
+  inline-size: var(--bc-tree-width);
+  block-size: var(--bc-tree-height);
+  border-inline-start: var(--bc-reply-stroke) var(--bc-tree-stroke-style) var(--bc-tree-paint);
+  border-block-end: var(--bc-reply-stroke) var(--bc-tree-stroke-style) var(--bc-tree-paint);
   border-end-start-radius: var(--bc-tree-radius);
 }
-[data-bc-reply-tree="dot"] > :is(ul,ol) :is(ul,ol):not(.contains-task-list):not(:has(input[type="checkbox"])) > li::before {
-  background: radial-gradient(circle at 85% 85%, var(--bc-reply-tint) .085em, transparent .115em);
+[data-bc-reply-style="tree"] [data-bc-reply-row="ol"]::before { inline-size: calc(var(--bc-tree-width) - 4px); }
+[data-bc-reply-style="tree"] [data-bc-reply-row][data-bc-reply-next]::after {
+  inset-block: 5px var(--bc-tree-top);
+  border-inline-start: var(--bc-reply-stroke) var(--bc-tree-stroke-style) var(--bc-tree-paint);
 }
-[data-bc-reply-style="tree"] > :is(ul,ol) :is(ul,ol):not(.contains-task-list):not(:has(input[type="checkbox"])) > li:not(:last-child)::after {
-  content: "";
-  position: absolute;
-  pointer-events: none;
-  inset-inline-start: var(--bc-tree-gutter);
-  inset-block: .49em -.15em;
-  border-inline-start: var(--bc-reply-stroke) var(--bc-tree-style) var(--bc-reply-rail);
+[data-bc-reply-tree="dot"] [data-bc-reply-row="ul"], [data-bc-reply-tree="soft"] [data-bc-reply-row="ul"] {
+  background-image: radial-gradient(circle, var(--bc-reply-accent) 2.3px, transparent 2.8px);
+  background-repeat: no-repeat;
+  background-size: 7px 7px;
+  background-position: 3px .61em;
 }
-[data-bc-reply-style="tree"][data-bc-reply-narrow] > :is(ul,ol) :is(ul,ol) :is(ul,ol) > li::before,
-[data-bc-reply-style="tree"][data-bc-reply-narrow] > :is(ul,ol) :is(ul,ol) :is(ul,ol) > li::after { content: none; }
+[data-bc-reply-tree="soft"] [data-bc-reply-row="ul"] {
+  background-image: radial-gradient(circle, var(--bc-reply-accent) 2px, color-mix(in oklab, var(--bc-reply-accent) 28%, transparent) 4.3px, transparent 5px);
+  background-size: 10px 10px;
+  background-position: 1px .53em;
+}
+[data-bc-reply-tree="dot"] [data-bc-reply-list-depth="1"] > [data-bc-reply-row="ul"] {
+  background-image: radial-gradient(circle, transparent 1.45px, var(--bc-reply-muted) 1.8px, var(--bc-reply-muted) 2.65px, transparent 3.1px);
+}
+[data-bc-reply-tree="dot"] [data-bc-reply-list-depth="2"] > [data-bc-reply-row="ul"],
+[data-bc-reply-tree="soft"] [data-bc-reply-list]:not([data-bc-reply-list-depth="0"]) > [data-bc-reply-row="ul"] {
+  background-image: radial-gradient(circle, var(--bc-reply-muted) 1.9px, transparent 2.4px);
+  background-size: 7px 7px;
+  background-position: 3px .61em;
+}
+[data-bc-reply-style="tree"][data-bc-reply-narrow] [data-bc-reply-list-depth="2"] > [data-bc-reply-row]::before,
+[data-bc-reply-style="tree"][data-bc-reply-narrow] [data-bc-reply-list-depth="2"] > [data-bc-reply-row]::after { content: none; }
+[data-bc-reply-style="tree"][data-bc-reply-narrow] [data-bc-reply-list-depth="2"] > [data-bc-reply-row="ul"]::marker { content: revert; }
+[data-bc-reply-style="tree"][data-bc-reply-narrow] [data-bc-reply-list-depth="2"] > [data-bc-reply-row="ul"] { padding-inline-start: 0; background-image: none; }

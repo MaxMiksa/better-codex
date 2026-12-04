@@ -2,7 +2,7 @@
 "use strict";
 (() => {
   // src/features/reading/ui/reply-layout.css
-  var reply_layout_default = '[data-bc-reply-style] {\n  --bc-reply-accent: var(--codex-base-accent, var(--color-background-composer-primary, currentColor));\n  --bc-reply-surface: var(--color-surface, Canvas);\n  --bc-reply-ink: var(--color-text, CanvasText);\n  --bc-reply-rail: color-mix(in oklab, var(--bc-reply-ink) 30%, var(--bc-reply-surface));\n  --bc-reply-tint: color-mix(in oklab, var(--bc-reply-accent) 58%, var(--bc-reply-surface));\n  --bc-reply-stroke: 1.5px;\n  --bc-reply-heading-step: 0px;\n  --bc-reply-list-step: 0px;\n  --bc-reply-divider-gap: 0px;\n  counter-reset: bc-reply-section;\n}\n[data-bc-reply-line="thin"] { --bc-reply-stroke: 1px; }\n[data-bc-reply-line="bold"] { --bc-reply-stroke: 2px; }\n[data-bc-reply-indent="moderate"] { --bc-reply-heading-step: .58em; --bc-reply-list-step: .35em; }\n[data-bc-reply-indent="pronounced"] { --bc-reply-heading-step: .95em; --bc-reply-list-step: .65em; }\n[data-bc-reply-indent="moderate"][data-bc-reply-narrow] { --bc-reply-heading-step: .32em; --bc-reply-list-step: .16em; }\n[data-bc-reply-indent="pronounced"][data-bc-reply-narrow] { --bc-reply-heading-step: .52em; --bc-reply-list-step: .31em; }\n[data-bc-reply-depth="0"] { --bc-reply-depth: 0; }\n[data-bc-reply-depth="1"] { --bc-reply-depth: 1; }\n[data-bc-reply-depth="2"] { --bc-reply-depth: 2; }\n[data-bc-reply-depth="3"] { --bc-reply-depth: 3; }\n\n[data-bc-reply-style][data-bc-reply-indent]:not([data-bc-reply-indent="native"]) > [data-bc-reply-depth] {\n  margin-inline-start: calc(var(--bc-reply-depth) * var(--bc-reply-heading-step));\n}\n[data-bc-reply-style][data-bc-reply-indent]:not([data-bc-reply-indent="native"]) > :is(ul,ol):not(.contains-task-list):not(:has(input[type="checkbox"])) {\n  padding-inline-start: calc(1.625em + var(--bc-reply-list-step));\n}\n[data-bc-reply-style][data-bc-reply-indent]:not([data-bc-reply-indent="native"]) > :is(ul,ol) :is(ul,ol):not(.contains-task-list):not(:has(input[type="checkbox"])) {\n  padding-inline-start: calc(1.5em + var(--bc-reply-list-step));\n}\n[data-bc-reply-style][data-bc-reply-indent]:not([data-bc-reply-indent="native"])[data-bc-reply-narrow] > :is(ul,ol) :is(ul,ol) :is(ul,ol):not(.contains-task-list):not(:has(input[type="checkbox"])) {\n  padding-inline-start: 1.1em;\n}\n\n[data-bc-reply-divider="moderate"] { --bc-reply-divider-gap: .9em; }\n[data-bc-reply-divider="compact"] { --bc-reply-divider-gap: .42em; }\n[data-bc-reply-divider]:not([data-bc-reply-divider="native"]) > hr { margin-block: var(--bc-reply-divider-gap); }\n\n[data-bc-reply-style="guides"] > [data-bc-reply-part="body"],\n[data-bc-reply-style="accent"] > [data-bc-reply-part],\n[data-bc-reply-style="numbered"] > [data-bc-reply-part] {\n  position: relative;\n}\n[data-bc-reply-style="guides"] > [data-bc-reply-part="body"]::before,\n[data-bc-reply-style="accent"] > [data-bc-reply-part]::before,\n[data-bc-reply-style="numbered"] > [data-bc-reply-part="body"]::before {\n  content: "";\n  position: absolute;\n  pointer-events: none;\n  inset-inline-start: -.47em;\n  inset-block: .02em -.3em;\n  border-inline-start: var(--bc-reply-stroke) solid var(--bc-reply-rail);\n}\n[data-bc-reply-style] > [data-bc-reply-end]::before { inset-block-end: .05em; }\n[data-bc-reply-style="accent"] > [data-bc-reply-part]::before {\n  border-color: var(--bc-reply-tint);\n  border-inline-start-width: calc(var(--bc-reply-stroke) + .5px);\n}\n[data-bc-reply-style="accent"] > [data-bc-reply-depth="3"]::before { border-color: var(--bc-reply-rail); }\n\n[data-bc-reply-style="cards"] > [data-bc-reply-part] {\n  border-radius: 5px;\n  background: color-mix(in oklab, var(--bc-reply-ink) 5%, transparent);\n  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--bc-reply-ink) 9%, transparent);\n  padding-inline: .38em;\n}\n[data-bc-reply-style="cards"] > [data-bc-reply-part="body"]:is(ul,ol) {\n  padding-inline-start: calc(1.625em + var(--bc-reply-list-step));\n}\n[data-bc-reply-style="cards"] > [data-bc-reply-part="head"] {\n  background: color-mix(in oklab, var(--bc-reply-ink) 8%, transparent);\n}\n\n[data-bc-reply-style="numbered"] > [data-bc-reply-part="head"] { counter-increment: bc-reply-section; }\n[data-bc-reply-style="numbered"] > [data-bc-reply-part="head"]::before {\n  content: counter(bc-reply-section, decimal-leading-zero) / "";\n  display: inline-block;\n  margin-inline-end: .55em;\n  padding: .05em .28em;\n  border-radius: 4px;\n  background: color-mix(in oklab, var(--bc-reply-accent) 17%, transparent);\n  font-size: .7em;\n  font-variant-numeric: tabular-nums;\n  user-select: none;\n}\n[data-bc-reply-style="numbered"] > [data-bc-reply-part="body"]::before { border-inline-start-style: dashed; }\n\n[data-bc-reply-style="guides"] > :is(ul,ol) :is(ul,ol):not(.contains-task-list):not(:has(input[type="checkbox"])) {\n  border-inline-start: var(--bc-reply-stroke) solid var(--bc-reply-tint);\n}\n[data-bc-reply-style="guides"][data-bc-reply-narrow] > :is(ul,ol) :is(ul,ol) :is(ul,ol) { border-inline-start-color: transparent; }\n[data-bc-reply-style="stepped"] > [data-bc-reply-part="head"] {\n  text-decoration: underline dotted var(--bc-reply-rail);\n  text-underline-offset: .22em;\n}\n[data-bc-reply-style="stepped"] :is(ul:not(.contains-task-list):not(:has(> li > input[type="checkbox"], > li > p > input[type="checkbox"]))) > li::marker {\n  color: var(--bc-reply-tint);\n}\n[data-bc-reply-style="stepped"] > :is(ul,ol) ul:not(.contains-task-list):not(:has(> li > input[type="checkbox"], > li > p > input[type="checkbox"])) > li::marker {\n  content: "◦  ";\n  color: var(--bc-reply-rail);\n}\n[data-bc-reply-style="stepped"] > :is(ul,ol) :is(ul,ol) ul:not(.contains-task-list):not(:has(> li > input[type="checkbox"], > li > p > input[type="checkbox"])) > li::marker {\n  content: "▪  ";\n}\n\n[data-bc-reply-style="tree"] {\n  --bc-tree-radius: .36em;\n  --bc-tree-branch: .54em;\n  --bc-tree-style: solid;\n  --bc-tree-curve: var(--bc-reply-rail);\n}\n[data-bc-reply-tree="soft"] { --bc-tree-radius: .55em; --bc-tree-curve: var(--bc-reply-tint); }\n[data-bc-reply-tree="sweep"] { --bc-tree-radius: .82em; --bc-tree-branch: .8em; }\n[data-bc-reply-tree="dashed"] { --bc-tree-style: dashed; }\n[data-bc-reply-tree="twotone"] { --bc-tree-curve: var(--bc-reply-tint); }\n[data-bc-reply-tree="sharp"] { --bc-tree-radius: 0em; }\n[data-bc-reply-style="tree"] > :is(ul,ol) :is(ul,ol):not(.contains-task-list):not(:has(input[type="checkbox"])) {\n  --bc-tree-gutter: -1.38em;\n}\n[data-bc-reply-style="tree"] > :is(ul,ol) ol:not(.contains-task-list):not(:has(input[type="checkbox"])) {\n  --bc-tree-gutter: -1.75em;\n}\n[data-bc-reply-style="tree"] > :is(ul,ol) :is(ul,ol):not(.contains-task-list):not(:has(input[type="checkbox"])) > li {\n  position: relative;\n}\n[data-bc-reply-style="tree"] > :is(ul,ol) :is(ul,ol):not(.contains-task-list):not(:has(input[type="checkbox"])) > li::before {\n  content: "";\n  position: absolute;\n  pointer-events: none;\n  inset-inline-start: var(--bc-tree-gutter);\n  inset-block-start: -.12em;\n  inline-size: var(--bc-tree-branch);\n  block-size: .65em;\n  border-inline-start: var(--bc-reply-stroke) var(--bc-tree-style) var(--bc-tree-curve);\n  border-block-end: var(--bc-reply-stroke) var(--bc-tree-style) var(--bc-tree-curve);\n  border-end-start-radius: var(--bc-tree-radius);\n}\n[data-bc-reply-tree="dot"] > :is(ul,ol) :is(ul,ol):not(.contains-task-list):not(:has(input[type="checkbox"])) > li::before {\n  background: radial-gradient(circle at 85% 85%, var(--bc-reply-tint) .085em, transparent .115em);\n}\n[data-bc-reply-style="tree"] > :is(ul,ol) :is(ul,ol):not(.contains-task-list):not(:has(input[type="checkbox"])) > li:not(:last-child)::after {\n  content: "";\n  position: absolute;\n  pointer-events: none;\n  inset-inline-start: var(--bc-tree-gutter);\n  inset-block: .49em -.15em;\n  border-inline-start: var(--bc-reply-stroke) var(--bc-tree-style) var(--bc-reply-rail);\n}\n[data-bc-reply-style="tree"][data-bc-reply-narrow] > :is(ul,ol) :is(ul,ol) :is(ul,ol) > li::before,\n[data-bc-reply-style="tree"][data-bc-reply-narrow] > :is(ul,ol) :is(ul,ol) :is(ul,ol) > li::after { content: none; }\n';
+  var reply_layout_default = '/* Reply-only decoration. Spacing choices and style geometry are separate. */\n[data-bc-reply-style] {\n  --bc-reply-accent: var(--codex-base-accent, var(--color-background-composer-primary, currentColor));\n  --bc-reply-surface: var(--color-surface, Canvas);\n  --bc-reply-ink: var(--color-text, CanvasText);\n  --bc-reply-rail: color-mix(in oklab, var(--bc-reply-ink) 27%, var(--bc-reply-surface));\n  --bc-reply-muted: color-mix(in oklab, var(--bc-reply-ink) 55%, var(--bc-reply-surface));\n  --bc-reply-tint: color-mix(in oklab, var(--bc-reply-accent) 76%, var(--bc-reply-surface));\n  --bc-reply-card: color-mix(in oklab, var(--bc-reply-ink) 4%, var(--bc-reply-surface));\n  --bc-reply-edge: color-mix(in oklab, var(--bc-reply-ink) 15%, var(--bc-reply-surface));\n  --bc-reply-stroke: 1.5px;\n  --bc-reply-extra: 0px;\n  --bc-reply-nest: 0px;\n  --bc-reply-pad: clamp(12px, .88em, 18px);\n  --bc-reply-space: .34em;\n  counter-reset: bc-reply-section;\n}\n[data-bc-reply-line="thin"] { --bc-reply-stroke: 1px; }\n[data-bc-reply-line="bold"] { --bc-reply-stroke: 2px; }\n[data-bc-reply-indent="moderate"] { --bc-reply-extra: .34em; --bc-reply-nest: .47em; }\n[data-bc-reply-indent="pronounced"] { --bc-reply-extra: .75em; --bc-reply-nest: .85em; }\n[data-bc-reply-indent="moderate"][data-bc-reply-narrow] { --bc-reply-extra: .16em; --bc-reply-nest: .26em; }\n[data-bc-reply-indent="pronounced"][data-bc-reply-narrow] { --bc-reply-extra: .38em; --bc-reply-nest: .49em; }\n[data-bc-reply-style][data-bc-reply-narrow] { --bc-reply-pad: .65em; }\n[data-bc-reply-depth="0"] { --bc-section-depth: 0; }\n[data-bc-reply-depth="1"] { --bc-section-depth: 1; }\n[data-bc-reply-depth="2"] { --bc-section-depth: 2; }\n\n[data-bc-reply-style]:not([data-bc-reply-indent="native"]) [data-bc-reply-list]:not(:has(> li:not([data-bc-reply-row]))) {\n  padding-inline-start: calc(1.52em + var(--bc-reply-extra));\n}\n[data-bc-reply-style]:not([data-bc-reply-indent="native"]) [data-bc-reply-list-depth="0"]:not(:has(> li:not([data-bc-reply-row]))) {\n  padding-inline-start: calc(1.7em + var(--bc-reply-extra));\n}\n[data-bc-reply-divider="moderate"] [data-bc-reply-rule] { margin-block: .9em; }\n[data-bc-reply-divider="compact"] [data-bc-reply-rule] { margin-block: .42em; }\n\n/* Use a common gutter across all blocks in a section; cap each uninterrupted run. */\n[data-bc-reply-style] > [data-bc-reply-part] {\n  margin-inline-start: calc(var(--bc-section-depth) * var(--bc-reply-nest));\n}\n[data-bc-reply-style="native"] > [data-bc-reply-part="body"] {\n  margin-inline-start: calc((var(--bc-section-depth) + 1) * var(--bc-reply-nest));\n}\n[data-bc-reply-style]:is([data-bc-reply-style="guides"],[data-bc-reply-style="accent"],[data-bc-reply-style="numbered"],[data-bc-reply-style="cards"]) > [data-bc-reply-part="body"] {\n  position: relative;\n  margin-block: 0;\n  padding-block: var(--bc-reply-space);\n  padding-inline-start: calc(var(--bc-reply-pad) + var(--bc-reply-extra));\n}\n[data-bc-reply-style]:is([data-bc-reply-style="guides"],[data-bc-reply-style="accent"],[data-bc-reply-style="numbered"],[data-bc-reply-style="cards"]) > :is(ul,ol)[data-bc-reply-part="body"] {\n  padding-inline-start: calc(var(--bc-reply-pad) + var(--bc-reply-extra) + 1.48em);\n}\n[data-bc-reply-style]:is([data-bc-reply-style="guides"],[data-bc-reply-style="accent"],[data-bc-reply-style="numbered"],[data-bc-reply-style="cards"]) > [data-bc-reply-part="body"]:is([data-bc-reply-position="last"],[data-bc-reply-position="single"]) {\n  margin-block-end: .64em;\n}\n[data-bc-reply-style="guides"] > [data-bc-reply-part="head"]:is([data-bc-reply-position="first"]),\n[data-bc-reply-style="numbered"] > [data-bc-reply-part="head"]:is([data-bc-reply-position="first"]) { margin-block-end: .3em; }\n\n[data-bc-reply-style="guides"] > [data-bc-reply-part="body"]::before,\n[data-bc-reply-style="accent"] > [data-bc-reply-part]::before,\n[data-bc-reply-style="numbered"] > [data-bc-reply-part="body"]::before {\n  content: "";\n  position: absolute;\n  pointer-events: none;\n  inset-inline-start: 0;\n  inset-block: 0;\n  inline-size: var(--bc-reply-stroke);\n  background: var(--bc-section-rail, var(--bc-reply-rail));\n}\n[data-bc-reply-style] > [data-bc-reply-position="first"]::before { border-start-start-radius: 2px; }\n[data-bc-reply-style] > [data-bc-reply-position="last"]::before { border-end-start-radius: 2px; }\n[data-bc-reply-style="accent"] > [data-bc-reply-part="head"] {\n  position: relative;\n  margin-block-end: 0;\n  padding-block: .12em .25em;\n  padding-inline-start: calc(var(--bc-reply-pad) + var(--bc-reply-extra));\n}\n[data-bc-reply-style="accent"] > [data-bc-reply-part] { --bc-section-rail: var(--bc-reply-tint); }\n[data-bc-reply-style="accent"] > [data-bc-reply-part]:not([data-bc-reply-depth="0"]) { --bc-section-rail: var(--bc-reply-rail); }\n[data-bc-reply-style="accent"] > [data-bc-reply-part]::before { inline-size: calc(var(--bc-reply-stroke) + .5px); }\n[data-bc-reply-style="accent"] > [data-bc-reply-part][data-bc-reply-position="single"]::before { border-radius: 2px; }\n\n[data-bc-reply-style="cards"] > [data-bc-reply-part] {\n  background: var(--bc-reply-card);\n  border-inline: 1px solid var(--bc-reply-edge);\n  padding-inline-end: var(--bc-reply-pad);\n}\n[data-bc-reply-style="cards"] > [data-bc-reply-part="head"] {\n  margin-block: .65em 0;\n  padding: .57em var(--bc-reply-pad) .12em calc(var(--bc-reply-pad) + var(--bc-reply-extra));\n}\n[data-bc-reply-style="cards"] > :is([data-bc-reply-position="first"],[data-bc-reply-position="single"]) {\n  border-block-start: 1px solid var(--bc-reply-edge);\n  border-start-start-radius: 9px;\n  border-start-end-radius: 9px;\n}\n[data-bc-reply-style="cards"] > :is([data-bc-reply-position="last"],[data-bc-reply-position="single"]) {\n  border-block-end: 1px solid var(--bc-reply-edge);\n  border-end-start-radius: 9px;\n  border-end-end-radius: 9px;\n  padding-block-end: .62em;\n}\n\n[data-bc-reply-style="numbered"] > [data-bc-reply-part="head"] {\n  counter-increment: bc-reply-section;\n  position: relative;\n  padding-inline-start: calc(32px + var(--bc-reply-extra));\n}\n[data-bc-reply-style="numbered"] > [data-bc-reply-part="head"]::before {\n  content: counter(bc-reply-section, decimal-leading-zero) / "";\n  position: absolute;\n  inset-inline-start: 0;\n  inset-block-start: .47rem;\n  display: grid;\n  place-items: center;\n  min-inline-size: 22px;\n  min-block-size: 18px;\n  border-radius: 5px;\n  background: color-mix(in oklab, var(--bc-reply-accent) 18%, var(--bc-reply-surface));\n  color: color-mix(in oklab, var(--bc-reply-accent) 72%, var(--bc-reply-ink));\n  font-size: 11px;\n  font-weight: 650;\n  font-variant-numeric: tabular-nums;\n  user-select: none;\n  pointer-events: none;\n}\n[data-bc-reply-style="numbered"] > [data-bc-reply-part="body"] { margin-inline-start: calc(10px + var(--bc-section-depth) * var(--bc-reply-nest)); }\n[data-bc-reply-style="numbered"] > [data-bc-reply-part="body"]::before {\n  background: none;\n  border-inline-start: var(--bc-reply-stroke) dashed var(--bc-reply-rail);\n}\n\n[data-bc-reply-style="guides"] [data-bc-reply-list="ul"] > [data-bc-reply-row]::marker { content: "●  "; color: var(--bc-reply-accent); font-size: .73em; }\n[data-bc-reply-style="guides"] [data-bc-reply-list]:not([data-bc-reply-list-depth="0"]) {\n  border-inline-start: var(--bc-reply-stroke) solid var(--bc-reply-rail);\n}\n[data-bc-reply-style="guides"] [data-bc-reply-list="ul"]:not([data-bc-reply-list-depth="0"]) > [data-bc-reply-row]::marker {\n  content: "○  ";\n  color: var(--bc-reply-muted);\n}\n[data-bc-reply-style="guides"] [data-bc-reply-list="ol"] > [data-bc-reply-row]::marker { color: var(--bc-reply-tint); }\n[data-bc-reply-style="guides"][data-bc-reply-narrow] [data-bc-reply-list-depth="2"] { border-inline-start: 0; }\n\n[data-bc-reply-style="stepped"] { --bc-step: .62em; }\n[data-bc-reply-style="stepped"][data-bc-reply-narrow] { --bc-step: .38em; }\n[data-bc-reply-style="stepped"] > [data-bc-reply-part] {\n  margin-inline-start: calc(var(--bc-section-depth) * (var(--bc-step) + var(--bc-reply-nest)));\n}\n[data-bc-reply-style="stepped"] > [data-bc-reply-part="body"] {\n  margin-inline-start: calc((var(--bc-section-depth) + 1) * (var(--bc-step) + var(--bc-reply-nest)));\n}\n[data-bc-reply-style="stepped"] > [data-bc-reply-part="head"] { position: relative; padding-inline-start: .56em; }\n[data-bc-reply-style="stepped"] > [data-bc-reply-part="head"]::before {\n  content: "";\n  position: absolute;\n  inset-inline-start: 0;\n  inset-block-start: .24em;\n  inline-size: 4px;\n  block-size: .92em;\n  border-radius: 4px;\n  background: var(--bc-reply-tint);\n  pointer-events: none;\n}\n[data-bc-reply-style="stepped"] > [data-bc-reply-part="head"]:not([data-bc-reply-depth="0"])::before {\n  background: var(--bc-reply-muted);\n  inline-size: 3px;\n}\n[data-bc-reply-style="stepped"] [data-bc-reply-list="ul"] > [data-bc-reply-row]::marker { content: "●  "; color: var(--bc-reply-accent); font-size: .73em; }\n[data-bc-reply-style="stepped"] [data-bc-reply-list="ul"][data-bc-reply-list-depth="1"] > [data-bc-reply-row]::marker { content: "◦  "; color: var(--bc-reply-muted); font-size: 1em; }\n[data-bc-reply-style="stepped"] [data-bc-reply-list="ul"][data-bc-reply-list-depth="2"] > [data-bc-reply-row]::marker { content: "–  "; color: var(--bc-reply-muted); font-size: .9em; }\n\n/* Tree geometry starts at the first list level, regardless of wrappers or the spacing setting. */\n[data-bc-reply-style="tree"] {\n  --bc-tree-radius: 9px;\n  --bc-tree-width: 14px;\n  --bc-tree-height: 15px;\n  --bc-tree-top: -2px;\n  --bc-tree-left: -14px;\n  --bc-tree-ul-pad: 8px;\n  --bc-tree-list-indent: 22px;\n  --bc-tree-stroke-style: solid;\n}\n[data-bc-reply-tree="dot"] { --bc-tree-radius: 10px; --bc-tree-width: 15px; --bc-tree-ul-pad: 15px; }\n[data-bc-reply-tree="soft"] { --bc-tree-radius: 11px; --bc-tree-width: 15px; --bc-tree-height: 16px; --bc-tree-top: -3px; --bc-tree-ul-pad: 14px; }\n[data-bc-reply-tree="sweep"] { --bc-tree-radius: 15px; --bc-tree-width: 21px; --bc-tree-height: 17px; --bc-tree-top: -4px; --bc-tree-left: -18px; --bc-tree-ul-pad: 10px; --bc-tree-list-indent: 26px; }\n[data-bc-reply-tree="dashed"] { --bc-tree-stroke-style: dashed; }\n[data-bc-reply-tree="twotone"] { --bc-tree-radius: 11px; --bc-tree-width: 16px; --bc-tree-ul-pad: 10px; }\n[data-bc-reply-tree="sharp"] { --bc-tree-radius: 0px; --bc-tree-width: 12px; --bc-tree-left: -13px; --bc-tree-ul-pad: 7px; }\n[data-bc-reply-style="tree"][data-bc-reply-narrow] { --bc-tree-list-indent: 18px; }\n[data-bc-reply-style="tree"]:is([data-bc-reply-indent]) [data-bc-reply-list]:not(:has(> li:not([data-bc-reply-row]))) {\n  padding-inline-start: calc(var(--bc-tree-list-indent) + var(--bc-reply-extra));\n}\n[data-bc-reply-style="tree"]:is([data-bc-reply-indent]) [data-bc-reply-list="ol"]:not(:has(> li:not([data-bc-reply-row]))) {\n  padding-inline-start: calc(max(2.6em, var(--bc-tree-list-indent)) + var(--bc-reply-extra));\n}\n[data-bc-reply-style="tree"] [data-bc-reply-list] {\n  --bc-tree-paint: var(--bc-reply-rail);\n  --bc-tree-hook-left: var(--bc-tree-left);\n}\n[data-bc-reply-style="tree"] [data-bc-reply-list="ol"] { --bc-tree-hook-left: -2.05em; }\n[data-bc-reply-tree="soft"] [data-bc-reply-list] { --bc-tree-paint: color-mix(in oklab, var(--bc-reply-ink) 22%, var(--bc-reply-surface)); }\n[data-bc-reply-tree="sweep"] [data-bc-reply-list-depth="0"],\n[data-bc-reply-tree="twotone"] [data-bc-reply-list-depth="0"] { --bc-tree-paint: var(--bc-reply-tint); }\n[data-bc-reply-style="tree"] [data-bc-reply-list] > [data-bc-reply-row] {\n  position: relative;\n  margin-block: 0;\n  padding-block-end: .22em;\n}\n[data-bc-reply-style="tree"] [data-bc-reply-row] > p:first-child { margin-block-start: 0; }\n[data-bc-reply-style="tree"] [data-bc-reply-row="ul"] { padding-inline-start: var(--bc-tree-ul-pad); }\n[data-bc-reply-style="tree"] [data-bc-reply-row="ul"]::marker { content: ""; }\n[data-bc-reply-style="tree"] [data-bc-reply-row="ol"]::marker { color: var(--bc-reply-tint); font-weight: 600; }\n[data-bc-reply-style="tree"] [data-bc-reply-row]::before,\n[data-bc-reply-style="tree"] [data-bc-reply-row][data-bc-reply-next]::after {\n  content: "";\n  position: absolute;\n  inset-inline-start: var(--bc-tree-hook-left);\n  pointer-events: none;\n  box-sizing: border-box;\n}\n[data-bc-reply-style="tree"] [data-bc-reply-row]::before {\n  inset-block-start: var(--bc-tree-top);\n  inline-size: var(--bc-tree-width);\n  block-size: var(--bc-tree-height);\n  border-inline-start: var(--bc-reply-stroke) var(--bc-tree-stroke-style) var(--bc-tree-paint);\n  border-block-end: var(--bc-reply-stroke) var(--bc-tree-stroke-style) var(--bc-tree-paint);\n  border-end-start-radius: var(--bc-tree-radius);\n}\n[data-bc-reply-style="tree"] [data-bc-reply-row="ol"]::before { inline-size: calc(var(--bc-tree-width) - 4px); }\n[data-bc-reply-style="tree"] [data-bc-reply-row][data-bc-reply-next]::after {\n  inset-block: 5px var(--bc-tree-top);\n  border-inline-start: var(--bc-reply-stroke) var(--bc-tree-stroke-style) var(--bc-tree-paint);\n}\n[data-bc-reply-tree="dot"] [data-bc-reply-row="ul"], [data-bc-reply-tree="soft"] [data-bc-reply-row="ul"] {\n  background-image: radial-gradient(circle, var(--bc-reply-accent) 2.3px, transparent 2.8px);\n  background-repeat: no-repeat;\n  background-size: 7px 7px;\n  background-position: 3px .61em;\n}\n[data-bc-reply-tree="soft"] [data-bc-reply-row="ul"] {\n  background-image: radial-gradient(circle, var(--bc-reply-accent) 2px, color-mix(in oklab, var(--bc-reply-accent) 28%, transparent) 4.3px, transparent 5px);\n  background-size: 10px 10px;\n  background-position: 1px .53em;\n}\n[data-bc-reply-tree="dot"] [data-bc-reply-list-depth="1"] > [data-bc-reply-row="ul"] {\n  background-image: radial-gradient(circle, transparent 1.45px, var(--bc-reply-muted) 1.8px, var(--bc-reply-muted) 2.65px, transparent 3.1px);\n}\n[data-bc-reply-tree="dot"] [data-bc-reply-list-depth="2"] > [data-bc-reply-row="ul"],\n[data-bc-reply-tree="soft"] [data-bc-reply-list]:not([data-bc-reply-list-depth="0"]) > [data-bc-reply-row="ul"] {\n  background-image: radial-gradient(circle, var(--bc-reply-muted) 1.9px, transparent 2.4px);\n  background-size: 7px 7px;\n  background-position: 3px .61em;\n}\n[data-bc-reply-style="tree"][data-bc-reply-narrow] [data-bc-reply-list-depth="2"] > [data-bc-reply-row]::before,\n[data-bc-reply-style="tree"][data-bc-reply-narrow] [data-bc-reply-list-depth="2"] > [data-bc-reply-row]::after { content: none; }\n[data-bc-reply-style="tree"][data-bc-reply-narrow] [data-bc-reply-list-depth="2"] > [data-bc-reply-row="ul"]::marker { content: revert; }\n[data-bc-reply-style="tree"][data-bc-reply-narrow] [data-bc-reply-list-depth="2"] > [data-bc-reply-row="ul"] { padding-inline-start: 0; background-image: none; }\n';
 
   // src/platform/settings/reply-layout.json
   var reply_layout_default2 = {
@@ -15,14 +15,17 @@
 
   // src/features/reading/ui/reply-layout.ts
   var reply = '[data-markdown-text-style="assistant-message"]';
-  var exclusions = '[data-conversation-print],[data-user-message-bubble],[data-codex-composer-root],[data-composer-body],[contenteditable="true"],[role="dialog"],[data-markdown-table],[data-wide-block]';
+  var exclusions = '[data-conversation-print],[data-user-message-bubble],[data-codex-composer-root],[data-composer-body],[contenteditable="true"],[role="dialog"],[data-markdown-table],[data-wide-block],[data-tool-call],[data-tool-result]';
   var heading = /^H([1-6])$/;
   var mark = "data-bc-reply-";
-  var privateAttrs = ["style", "indent", "divider", "tree", "line", "narrow", "part", "depth", "end"];
-  var prose = /* @__PURE__ */ new Set(["P", "UL", "OL", "BLOCKQUOTE"]);
+  var rootAttrs = ["style", "indent", "divider", "tree", "line", "narrow"];
+  var nodeAttrs = ["part", "depth", "position", "list", "list-depth", "row", "next", "rule"];
+  var prose = /* @__PURE__ */ new Set(["P", "UL", "OL", "BLOCKQUOTE", "DL"]);
+  var structures = "h1,h2,h3,h4,h5,h6,ul,ol,li,input,hr,pre,table,[data-markdown-table],[data-wide-block]";
   var keys = Object.keys(reply_layout_default2);
   var defaults = Object.fromEntries(keys.map((key) => [key, reply_layout_default2[key][0]]));
   var sectionStyles = /* @__PURE__ */ new Set(["guides", "accent", "cards", "stepped", "numbered"]);
+  var listStyles = /* @__PURE__ */ new Set(["guides", "stepped", "tree"]);
   function set(node, key, value) {
     const attr = mark + key;
     if (value === null) node.removeAttribute(attr);
@@ -48,7 +51,7 @@
     function clearBlock(owner, block) {
       if (owners.get(block) !== owner) return;
       owners.delete(block);
-      for (const key of ["part", "depth", "end"]) set(block, key, null);
+      for (const key of nodeAttrs) set(block, key, null);
     }
     function detach(el, scope) {
       tracked.delete(el);
@@ -58,7 +61,7 @@
         sizes.unobserve(scope.panel);
         panels.delete(scope.panel);
       }
-      for (const key of privateAttrs) set(el, key, null);
+      for (const key of rootAttrs) set(el, key, null);
       for (const child of scope.tagged) clearBlock(el, child);
     }
     function sync(el) {
@@ -84,41 +87,73 @@
       set(el, "divider", prefs.replyDivider);
       set(el, "tree", prefs.replyStyle === "tree" ? prefs.replyTree : null);
       set(el, "line", prefs.replyLine);
-      const next = /* @__PURE__ */ new Set();
-      const decorate = sectionStyles.has(prefs.replyStyle);
-      const indent = prefs.replyIndent !== "native";
-      let base = 0, level = 0;
-      let last = null;
-      const end = () => {
-        if (last) set(last, "end", "true");
-        last = null;
+      const next = /* @__PURE__ */ new Map();
+      const label = (node, attrs) => {
+        const previous = next.get(node);
+        if (previous) Object.assign(previous, attrs);
+        else next.set(node, attrs);
       };
-      const tag = (block, kind, depth) => {
-        next.add(block);
-        owners.set(block, el);
-        set(block, "part", kind);
-        set(block, "depth", String(depth));
-        set(block, "end", null);
-        last = block;
+      const scopeSections = sectionStyles.has(prefs.replyStyle) || prefs.replyIndent !== "native";
+      let base = 0, depth = null;
+      let run = [];
+      const closeRun = () => {
+        for (const [index, block] of run.entries()) {
+          const position = run.length === 1 ? "single" : index === 0 ? "first" : index === run.length - 1 ? "last" : "middle";
+          label(block.node, { part: block.part, depth: String(block.depth), position });
+        }
+        run = [];
       };
-      if (decorate || indent) for (const block of el.children) {
+      for (const block of el.children) {
+        const rule = block.matches("hr") ? block : block.querySelector(":scope > hr:only-child");
+        if (rule && !rule.closest(exclusions)) {
+          if (prefs.replyDivider !== "native") label(rule, { rule: "true" });
+          closeRun();
+          depth = null;
+          continue;
+        }
+        if (!scopeSections) continue;
         const match = block.tagName.match(heading);
         if (match && !block.matches(exclusions)) {
-          end();
-          const depth = Number(match[1]);
-          if (!base) base = depth;
-          level = Math.min(2, Math.max(0, depth - base)) + 1;
-          tag(block, "head", level - 1);
-        } else if (level && prose.has(block.tagName) && !block.matches(exclusions) && !block.querySelector(":is(pre,table,[data-markdown-table],[data-wide-block])")) {
-          tag(block, "body", level);
+          closeRun();
+          const level = Number(match[1]);
+          if (!base) base = level;
+          depth = Math.min(2, Math.max(0, level - base));
+          run.push({ node: block, part: "head", depth });
+        } else if (depth !== null && prose.has(block.tagName) && !block.matches(exclusions) && !block.querySelector(":is(pre,table,[data-markdown-table],[data-wide-block])")) {
+          run.push({ node: block, part: "body", depth });
         } else {
-          end();
-          level = 0;
+          closeRun();
         }
       }
-      end();
+      closeRun();
+      if (listStyles.has(prefs.replyStyle) || prefs.replyIndent !== "native") {
+        const depths = /* @__PURE__ */ new Map();
+        const taskRows = /* @__PURE__ */ new Set();
+        for (const control of el.querySelectorAll('input[type="checkbox"],[role="checkbox"]')) {
+          const item = control.closest("li");
+          if (item) taskRows.add(item);
+        }
+        const clean = (item) => Boolean(item && !taskRows.has(item) && !item.matches(".task-list-item,[data-task-list-item]"));
+        for (const list of el.querySelectorAll("ul,ol")) {
+          if (list.closest(reply) !== el || list.closest(exclusions) || list.closest("pre,code,table")) continue;
+          const parentList = list.parentElement?.closest("ul,ol");
+          const level = parentList && depths.has(parentList) ? depths.get(parentList) + 1 : 0;
+          depths.set(list, level);
+          const rows = [...list.children].filter((node) => node.tagName === "LI");
+          const kind = list.tagName === "OL" ? "ol" : "ul";
+          if (!rows.some(clean)) continue;
+          label(list, { list: kind, "list-depth": String(Math.min(level, 2)) });
+          for (const [index, item] of rows.entries()) if (clean(item)) {
+            label(item, { row: kind, ...clean(rows[index + 1]) ? { next: "true" } : {} });
+          }
+        }
+      }
+      for (const [block, attrs] of next) {
+        owners.set(block, el);
+        for (const key of nodeAttrs) set(block, key, attrs[key] ?? null);
+      }
       for (const block of scope.tagged) if (!next.has(block)) clearBlock(el, block);
-      scope.tagged = next;
+      scope.tagged = new Set(next.keys());
     }
     const collect = (el) => {
       if (el.matches(reply) || tracked.has(el)) dirty.add(el);
@@ -139,7 +174,7 @@
           continue;
         }
         for (const node of [...row.addedNodes, ...row.removedNodes]) if (node instanceof Element) {
-          if (root && (row.target === root || node.matches("pre,table,[data-wide-block]") || node.querySelector("pre,table,[data-wide-block]"))) dirty.add(root);
+          if (root && (row.target === root || node.matches(structures) || node.querySelector(structures))) dirty.add(root);
           collect(node);
         }
       }
@@ -170,7 +205,12 @@
         if (!running) {
           running = true;
           document.head.append(rules);
-          observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-markdown-text-style", "contenteditable"] });
+          observer.observe(document.body, {
+            childList: true,
+            subtree: true,
+            attributes: true,
+            attributeFilter: ["data-markdown-text-style", "contenteditable", "data-markdown-table", "data-wide-block", "type"]
+          });
           collect(document.body);
         } else for (const root of tracked.keys()) dirty.add(root);
         if (raf) cancelAnimationFrame(raf);

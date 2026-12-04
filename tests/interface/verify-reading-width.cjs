@@ -327,8 +327,10 @@ html{font-size:16px;--thread-content-max-width:48rem}body{margin:0}
       <div id="layout-reply" data-markdown-text-style="assistant-message">
         <h3>First</h3><p id="layout-body">Details</p>
         <ul id="layout-list"><li>Parent<ol start="4" id="layout-nested"><li>Nested</li></ol></li></ul>
-        <ul class="contains-task-list"><li><input id="layout-task" type="checkbox">Task</li></ul>
-        <hr id="layout-divider"><h4>Second</h4><pre>code</pre><div data-markdown-table>wide block</div><p id="layout-after">Outside</p>
+        <div><ul id="layout-flat"><li>First flat</li><li>Last flat</li></ul></div>
+        <ul class="contains-task-list"><li><input id="layout-task" type="checkbox">Task</li><li id="layout-mixed">Normal row</li></ul>
+        <hr id="layout-divider"><h4 id="layout-section-two">Second</h4><p id="layout-before-code">Before the code</p><pre>code</pre><div data-markdown-table>wide block</div><p id="layout-after">After the code</p><p id="layout-last">Last paragraph</p>
+        <div><hr id="layout-wrapped-divider"></div><p id="layout-unsectioned">Unsectioned</p>
       </div>
       <div data-conversation-print><div data-markdown-text-style="assistant-message"><h3>Print only</h3></div></div>
       <div data-markdown-text-style="user-message"><h3>User only</h3></div>
@@ -339,9 +341,20 @@ html{font-size:16px;--thread-content-max-width:48rem}body{margin:0}
   const originalText=await page.locator('#layout-reply').innerText();
   await layout({replyStyle:'tree',replyDivider:'compact',replyTree:'dashed'});
   const cssValue=(selector,key,pseudo)=>page.locator(selector).evaluate((node,[key,pseudo])=>getComputedStyle(node,pseudo)[key],[key,pseudo]);
-  check('tree-with-native-indentation-and-independent-compact-divider',
-   await cssValue('#layout-list','paddingInlineStart')===nativePadding&&await cssValue('#layout-nested li','borderInlineStartStyle','::before')==='dashed'&&
-   parseFloat(await cssValue('#layout-divider','marginBlockStart'))<24);
+  check('tree-works-at-native-indentation-and-keeps-divider-independent',
+   await page.locator('#layout-reply').getAttribute('data-bc-reply-indent')==='native'&&await cssValue('#layout-nested li','borderInlineStartStyle','::before')==='dashed'&&
+   parseFloat(await cssValue('#layout-divider','marginBlockStart'))<24&&parseFloat(await cssValue('#layout-wrapped-divider','marginBlockStart'))<24);
+  check('tree-draws-a-connected-first-level-even-under-a-wrapper',
+   await cssValue('#layout-flat li:first-child','borderInlineStartStyle','::before')==='dashed'&&
+   await cssValue('#layout-flat li:first-child','borderInlineStartStyle','::after')==='dashed'&&
+   await cssValue('#layout-flat li:last-child','content','::after')==='none'&&
+   await cssValue('#layout-flat li:first-child','content','::marker')==='""');
+  check('tree-keeps-task-row-native-without-disabling-its-ordinary-sibling',
+   await cssValue('#layout-task','appearance')!=='none'&&await cssValue('.contains-task-list li:first-child','content','::before')==='none'&&
+   await cssValue('#layout-mixed','borderInlineStartStyle','::before')==='dashed');
+  await layout({replyStyle:'tree',replyTree:'twotone'});
+  check('two-tone-tree-separates-first-and-nested-strokes',
+   await cssValue('#layout-flat li:first-child','borderInlineStartColor','::before')!==await cssValue('#layout-nested li','borderInlineStartColor','::before'));
   const looks=[];
   for(const replyTree of ['dot','rounded','soft','sweep','dashed','twotone','sharp']){
    await layout({replyStyle:'tree',replyTree});
@@ -358,6 +371,25 @@ html{font-size:16px;--thread-content-max-width:48rem}body{margin:0}
    await layout({replyStyle});
    check('style-applies-'+replyStyle,await page.locator('#layout-reply').getAttribute('data-bc-reply-style')===replyStyle);
   }
+  await layout({replyStyle:'cards'});
+  check('cards-have-flat-middle-seams-and-matched-edges',await page.locator('#layout-section-two').evaluate(e=>{
+   const next=e.nextElementSibling,a=e.getBoundingClientRect(),b=next.getBoundingClientRect(),s=getComputedStyle(e),n=getComputedStyle(next);
+   return Math.abs(a.bottom-b.top)<1&&Math.abs(a.left-b.left)<1&&s.borderStartStartRadius!=='0px'&&
+    s.borderEndStartRadius==='0px'&&n.borderStartStartRadius==='0px'&&n.borderEndStartRadius!=='0px';
+  }));
+  check('heading-level-resumes-after-protected-blocks-but-not-after-separator',
+   await page.locator('#layout-after').getAttribute('data-bc-reply-depth')===await page.locator('#layout-section-two').getAttribute('data-bc-reply-depth')&&
+   await page.locator('#layout-unsectioned').getAttribute('data-bc-reply-part')===null&&
+   await page.locator('pre,[data-markdown-table]').evaluateAll(nodes=>nodes.every(n=>!n.hasAttribute('data-bc-reply-part'))));
+  await layout({replyStyle:'guides'});
+  check('guide-uses-one-aligned-rail-for-adjacent-paragraphs',await page.locator('#layout-after').evaluate(e=>{
+   const a=e.getBoundingClientRect(),b=e.nextElementSibling.getBoundingClientRect();
+   return Math.abs(a.bottom-b.top)<1&&Math.abs(a.left-b.left)<1&&parseFloat(getComputedStyle(e).paddingInlineStart)>=12;
+  }));
+  await layout({replyStyle:'stepped'});
+  check('stepped-headings-use-a-pill-and-intrinsic-staircase-at-native-indent',
+   await cssValue('#layout-section-two','content','::before')==='""'&&parseFloat(await cssValue('#layout-after','marginInlineStart'))>0);
+  await layout({replyStyle:'numbered'});
   const selection=await page.locator('#layout-reply').evaluate(node=>{
    const range=document.createRange();range.selectNodeContents(node);
    const sel=getSelection();sel.removeAllRanges();sel.addRange(range);
@@ -365,7 +397,7 @@ html{font-size:16px;--thread-content-max-width:48rem}body{margin:0}
   });
   check('numbering-does-not-enter-selection-and-excluded-blocks-stay-native',!selection.includes('01')&&
    await page.locator('#layout-reply').innerText()===originalText&&await page.locator('[data-bc-reply-style]').count()===1&&
-   await page.locator('pre,[data-markdown-table],#layout-after').evaluateAll(nodes=>nodes.every(n=>!n.hasAttribute('data-bc-reply-part'))));
+   await page.locator('pre,[data-markdown-table],#layout-unsectioned').evaluateAll(nodes=>nodes.every(n=>!n.hasAttribute('data-bc-reply-part'))));
   await page.locator('#layout-task').check();
   check('task-and-ordered-list-semantics-are-retained',await page.locator('#layout-task').isChecked()&&await page.locator('#layout-nested').getAttribute('start')==='4');
   await page.locator('#layout-reply').evaluate(node=>node.insertAdjacentHTML('beforeend','<h3>Streamed</h3><p id="streamed">Text</p>'));
@@ -374,7 +406,7 @@ html{font-size:16px;--thread-content-max-width:48rem}body{margin:0}
   await page.waitForFunction(()=>document.querySelector('#layout-reply').hasAttribute('data-bc-reply-narrow'));
   check('streaming-and-narrow-panels-update-without-changing-preferences',await page.locator('#layout-reply').getAttribute('data-bc-reply-style')==='numbered');
   await layout({});check('native-fully-removes-reply-markers-and-style',
-   await page.locator('#better-codex-reply-layout,[data-bc-reply-style],[data-bc-reply-part],[data-bc-reply-narrow]').count()===0);
+   await page.locator('#better-codex-reply-layout,[data-bc-reply-style],[data-bc-reply-part],[data-bc-reply-narrow],[data-bc-reply-list],[data-bc-reply-row],[data-bc-reply-rule]').count()===0);
   await layout({replyStyle:'guides'});await page.evaluate(()=>window.__codexReplyLayout.remove());
   check('reply-layout-remove-cleans-up',await page.locator('#better-codex-reply-layout,[data-bc-reply-style],[data-bc-reply-part]').count()===0);
   const dimensions=({width,height,columns})=>({width,height,columns});
