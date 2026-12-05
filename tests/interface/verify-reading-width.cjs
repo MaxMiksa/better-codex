@@ -384,8 +384,19 @@ html{font-size:16px;--thread-content-max-width:48rem}body{margin:0}
   await layout({replyStyle:'guides'});
   check('guide-uses-one-aligned-rail-for-adjacent-paragraphs',await page.locator('#layout-after').evaluate(e=>{
    const a=e.getBoundingClientRect(),b=e.nextElementSibling.getBoundingClientRect();
-   return Math.abs(a.bottom-b.top)<1&&Math.abs(a.left-b.left)<1&&parseFloat(getComputedStyle(e).paddingInlineStart)>=12;
+   return Math.abs(a.bottom-b.top)<1&&Math.abs(a.left-b.left)<1&&parseFloat(getComputedStyle(e).paddingInlineStart)>=12&&parseFloat(getComputedStyle(e).marginInlineStart)>0;
   }));
+  check('guide-nested-rail-uses-accent-tint-and-crisp-markers',
+   await cssValue('#layout-nested','borderInlineStartColor')!==await cssValue('#layout-after','backgroundColor','::before')&&
+   await cssValue('#layout-list > li','content','::marker')==='""'&&
+   await cssValue('#layout-list > li','borderRadius','::before')==='999px'&&
+   await cssValue('#layout-nested > li','fontWeight','::marker')==='600');
+  await page.locator('#layout-reply').evaluate(node=>node.insertAdjacentHTML('beforeend','<h3>Closing</h3><ol id="closing-list"><li>Item</li></ol><p id="closing-follow-up">Which next?</p>'));
+  await page.waitForFunction(()=>document.querySelector('#closing-list')?.getAttribute('data-bc-reply-part')==='body');
+  check('closing-follow-up-paragraph-after-final-list-detaches-from-section',
+   await page.locator('#closing-follow-up').getAttribute('data-bc-reply-part')===null&&
+   await page.locator('#closing-list').getAttribute('data-bc-reply-position')==='last');
+  await page.locator('#layout-reply').evaluate(()=>{document.querySelector('#closing-follow-up')?.remove();document.querySelector('#closing-list')?.previousElementSibling?.remove();document.querySelector('#closing-list')?.remove();});
   await layout({replyStyle:'stepped'});
   check('stepped-headings-use-a-pill-and-intrinsic-staircase-at-native-indent',
    await cssValue('#layout-section-two','content','::before')==='""'&&parseFloat(await cssValue('#layout-after','marginInlineStart'))>0);

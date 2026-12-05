@@ -122,6 +122,19 @@ function install(): void {
         closeRun();
       }
     }
+    if (run.length >= 2) {
+      const tail = run[run.length - 1];
+      const prev = run[run.length - 2];
+      if (
+        tail.part === 'body' &&
+        prev.part === 'body' &&
+        tail.node === el.lastElementChild &&
+        tail.node.tagName === 'P' &&
+        (prev.node.tagName === 'UL' || prev.node.tagName === 'OL')
+      ) {
+        run.pop();
+      }
+    }
     closeRun();
 
     if (listStyles.has(prefs.replyStyle) || prefs.replyIndent !== 'native') {

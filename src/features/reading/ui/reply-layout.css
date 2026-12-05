@@ -1,27 +1,30 @@
 /* Reply-only decoration. Spacing choices and style geometry are separate. */
 [data-bc-reply-style] {
-  --bc-reply-accent: var(--codex-base-accent, var(--color-background-composer-primary, currentColor));
+  --bc-reply-accent: var(--codex-base-accent, var(--color-background-composer-primary, #2F71E3));
   --bc-reply-surface: var(--color-surface, Canvas);
   --bc-reply-ink: var(--color-text, CanvasText);
-  --bc-reply-rail: color-mix(in oklab, var(--bc-reply-ink) 27%, var(--bc-reply-surface));
+  --bc-reply-rail: color-mix(in oklab, var(--bc-reply-ink) 24%, var(--bc-reply-surface));
+  --bc-reply-nested-rail: color-mix(in oklab, var(--bc-reply-accent) 44%, var(--bc-reply-surface));
   --bc-reply-muted: color-mix(in oklab, var(--bc-reply-ink) 55%, var(--bc-reply-surface));
   --bc-reply-tint: color-mix(in oklab, var(--bc-reply-accent) 76%, var(--bc-reply-surface));
   --bc-reply-card: color-mix(in oklab, var(--bc-reply-ink) 4%, var(--bc-reply-surface));
   --bc-reply-edge: color-mix(in oklab, var(--bc-reply-ink) 15%, var(--bc-reply-surface));
   --bc-reply-stroke: 1.5px;
+  --bc-reply-accent-stroke: 2px;
   --bc-reply-extra: 0px;
   --bc-reply-nest: 0px;
+  --bc-reply-guide-inset: 4px;
   --bc-reply-pad: clamp(12px, .88em, 18px);
   --bc-reply-space: .34em;
   counter-reset: bc-reply-section;
 }
-[data-bc-reply-line="thin"] { --bc-reply-stroke: 1px; }
-[data-bc-reply-line="bold"] { --bc-reply-stroke: 2px; }
-[data-bc-reply-indent="moderate"] { --bc-reply-extra: .34em; --bc-reply-nest: .47em; }
-[data-bc-reply-indent="pronounced"] { --bc-reply-extra: .75em; --bc-reply-nest: .85em; }
-[data-bc-reply-indent="moderate"][data-bc-reply-narrow] { --bc-reply-extra: .16em; --bc-reply-nest: .26em; }
-[data-bc-reply-indent="pronounced"][data-bc-reply-narrow] { --bc-reply-extra: .38em; --bc-reply-nest: .49em; }
-[data-bc-reply-style][data-bc-reply-narrow] { --bc-reply-pad: .65em; }
+[data-bc-reply-line="thin"] { --bc-reply-stroke: 1px; --bc-reply-accent-stroke: 1.5px; }
+[data-bc-reply-line="bold"] { --bc-reply-stroke: 2px; --bc-reply-accent-stroke: 3px; }
+[data-bc-reply-style][data-bc-reply-narrow] { --bc-reply-pad: .65em; --bc-reply-guide-inset: 2px; }
+[data-bc-reply-indent="moderate"] { --bc-reply-extra: .34em; --bc-reply-nest: .47em; --bc-reply-guide-inset: 6px; }
+[data-bc-reply-indent="pronounced"] { --bc-reply-extra: .75em; --bc-reply-nest: .85em; --bc-reply-guide-inset: 10px; }
+[data-bc-reply-indent="moderate"][data-bc-reply-narrow] { --bc-reply-extra: .16em; --bc-reply-nest: .26em; --bc-reply-guide-inset: 3px; }
+[data-bc-reply-indent="pronounced"][data-bc-reply-narrow] { --bc-reply-extra: .38em; --bc-reply-nest: .49em; --bc-reply-guide-inset: 5px; }
 [data-bc-reply-depth="0"] { --bc-section-depth: 0; }
 [data-bc-reply-depth="1"] { --bc-section-depth: 1; }
 [data-bc-reply-depth="2"] { --bc-section-depth: 2; }
@@ -41,6 +44,9 @@
 }
 [data-bc-reply-style="native"] > [data-bc-reply-part="body"] {
   margin-inline-start: calc((var(--bc-section-depth) + 1) * var(--bc-reply-nest));
+}
+[data-bc-reply-style="guides"] > [data-bc-reply-part="body"] {
+  margin-inline-start: calc(var(--bc-reply-guide-inset) + var(--bc-section-depth) * var(--bc-reply-nest));
 }
 [data-bc-reply-style]:is([data-bc-reply-style="guides"],[data-bc-reply-style="accent"],[data-bc-reply-style="numbered"],[data-bc-reply-style="cards"]) > [data-bc-reply-part="body"] {
   position: relative;
@@ -78,7 +84,7 @@
 }
 [data-bc-reply-style="accent"] > [data-bc-reply-part] { --bc-section-rail: var(--bc-reply-tint); }
 [data-bc-reply-style="accent"] > [data-bc-reply-part]:not([data-bc-reply-depth="0"]) { --bc-section-rail: var(--bc-reply-rail); }
-[data-bc-reply-style="accent"] > [data-bc-reply-part]::before { inline-size: calc(var(--bc-reply-stroke) + .5px); }
+[data-bc-reply-style="accent"] > [data-bc-reply-part]::before { inline-size: var(--bc-reply-accent-stroke); }
 [data-bc-reply-style="accent"] > [data-bc-reply-part][data-bc-reply-position="single"]::before { border-radius: 2px; }
 
 [data-bc-reply-style="cards"] > [data-bc-reply-part] {
@@ -131,16 +137,41 @@
   border-inline-start: var(--bc-reply-stroke) dashed var(--bc-reply-rail);
 }
 
-[data-bc-reply-style="guides"] [data-bc-reply-list="ul"] > [data-bc-reply-row]::marker { content: "●  "; color: var(--bc-reply-accent); font-size: .73em; }
+[data-bc-reply-style="guides"] [data-bc-reply-row="ul"] { position: relative; }
+[data-bc-reply-style="guides"] [data-bc-reply-row="ul"]::marker { content: ""; }
+[data-bc-reply-style="guides"] [data-bc-reply-row="ul"]::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: -14px;
+  inset-block-start: .62em;
+  inline-size: 5px;
+  block-size: 5px;
+  border-radius: 999px;
+  background: var(--bc-reply-accent);
+  box-sizing: border-box;
+  pointer-events: none;
+}
 [data-bc-reply-style="guides"] [data-bc-reply-list]:not([data-bc-reply-list-depth="0"]) {
-  border-inline-start: var(--bc-reply-stroke) solid var(--bc-reply-rail);
+  position: relative;
+  margin-inline-start: -12px;
+  border-inline-start: var(--bc-reply-stroke) solid var(--bc-reply-nested-rail);
 }
-[data-bc-reply-style="guides"] [data-bc-reply-list="ul"]:not([data-bc-reply-list-depth="0"]) > [data-bc-reply-row]::marker {
-  content: "○  ";
-  color: var(--bc-reply-muted);
+[data-bc-reply-style="guides"] [data-bc-reply-list="ul"]:not([data-bc-reply-list-depth="0"]) > [data-bc-reply-row="ul"]::before {
+  inset-inline-start: -14.5px;
+  inset-block-start: .59em;
+  inline-size: 6px;
+  block-size: 6px;
+  background: transparent;
+  border: 1.5px solid var(--bc-reply-muted);
 }
-[data-bc-reply-style="guides"] [data-bc-reply-list="ol"] > [data-bc-reply-row]::marker { color: var(--bc-reply-tint); }
-[data-bc-reply-style="guides"][data-bc-reply-narrow] [data-bc-reply-list-depth="2"] { border-inline-start: 0; }
+[data-bc-reply-style="guides"] [data-bc-reply-list="ol"] > [data-bc-reply-row]::marker {
+  color: var(--bc-reply-accent);
+  font-weight: 600;
+}
+[data-bc-reply-style="guides"][data-bc-reply-narrow] [data-bc-reply-list-depth="2"] {
+  margin-inline-start: 0;
+  border-inline-start: 0;
+}
 
 [data-bc-reply-style="stepped"] { --bc-step: .62em; }
 [data-bc-reply-style="stepped"][data-bc-reply-narrow] { --bc-step: .38em; }
@@ -169,6 +200,7 @@
 [data-bc-reply-style="stepped"] [data-bc-reply-list="ul"] > [data-bc-reply-row]::marker { content: "●  "; color: var(--bc-reply-accent); font-size: .73em; }
 [data-bc-reply-style="stepped"] [data-bc-reply-list="ul"][data-bc-reply-list-depth="1"] > [data-bc-reply-row]::marker { content: "◦  "; color: var(--bc-reply-muted); font-size: 1em; }
 [data-bc-reply-style="stepped"] [data-bc-reply-list="ul"][data-bc-reply-list-depth="2"] > [data-bc-reply-row]::marker { content: "–  "; color: var(--bc-reply-muted); font-size: .9em; }
+[data-bc-reply-style="stepped"] [data-bc-reply-list="ol"] > [data-bc-reply-row]::marker { color: var(--bc-reply-muted); font-weight: 600; }
 
 /* Tree geometry starts at the first list level, regardless of wrappers or the spacing setting. */
 [data-bc-reply-style="tree"] {
@@ -210,7 +242,7 @@
 [data-bc-reply-style="tree"] [data-bc-reply-row] > p:first-child { margin-block-start: 0; }
 [data-bc-reply-style="tree"] [data-bc-reply-row="ul"] { padding-inline-start: var(--bc-tree-ul-pad); }
 [data-bc-reply-style="tree"] [data-bc-reply-row="ul"]::marker { content: ""; }
-[data-bc-reply-style="tree"] [data-bc-reply-row="ol"]::marker { color: var(--bc-reply-tint); font-weight: 600; }
+[data-bc-reply-style="tree"] [data-bc-reply-row="ol"]::marker { color: var(--bc-reply-accent); font-weight: 600; }
 [data-bc-reply-style="tree"] [data-bc-reply-row]::before,
 [data-bc-reply-style="tree"] [data-bc-reply-row][data-bc-reply-next]::after {
   content: "";
