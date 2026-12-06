@@ -1,4 +1,10 @@
-<h1 align="center">Better-Codex</h1>
+<p align="center">
+  <img src="assets/banners/better-codex-hero.png" alt="Better-Codex — Reversible UI enhancement and inline statistics for Windows Codex" width="100%" />
+</p>
+
+<p align="center">
+  <strong>Better-Codex — A reversible UI enhancement and startup layer for the official Windows Codex desktop app.</strong>
+</p>
 
 <p align="center">
   <a href="https://github.com/MaxMiksa/better-codex/releases/tag/v1.0.0"><img alt="Version" src="https://img.shields.io/badge/version-v1.0.0-blue.svg?logo=github&amp;logoColor=white" /></a>

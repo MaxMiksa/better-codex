@@ -1,4 +1,10 @@
-<h1 align="center">Better-Codex</h1>
+<p align="center">
+  <img src="assets/banners/better-codex-hero.png" alt="Better-Codex — 面向 Windows 官方 Codex 桌面端的可插拔界面增强与启动守护层" width="100%" />
+</p>
+
+<p align="center">
+  <strong>Better-Codex — 面向 Windows 官方 Codex 桌面端的可插拔界面增强与启动守护层。</strong>
+</p>
 
 <p align="center">
   <a href="https://github.com/MaxMiksa/better-codex/releases/tag/v1.0.0"><img alt="版本" src="https://img.shields.io/badge/version-v1.0.0-blue.svg?logo=github&amp;logoColor=white" /></a>
