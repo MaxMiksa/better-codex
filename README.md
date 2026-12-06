@@ -3,10 +3,6 @@
 </p>
 
 <p align="center">
-  <strong>Better-Codex — A reversible UI enhancement and startup layer for the official Windows Codex desktop app.</strong>
-</p>
-
-<p align="center">
   <a href="https://github.com/MaxMiksa/better-codex/releases/tag/v1.0.0"><img alt="Version" src="https://img.shields.io/badge/version-v1.0.0-blue.svg?logo=github&amp;logoColor=white" /></a>
   <a href="#"><img alt="Windows" src="https://img.shields.io/badge/Platform-Windows-blue.svg?logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTAwIj48cGF0aCBkPSJNNi4zMzcgMTguNjA1bDM1LjY4Ny00Ljg2LjAxNiAzNC40MjItMzUuNjcuMjAzem0zNS42NyAzMy41MjlsLjAyOCAzNC40NTMtMzUuNjctNC45MDUtLjAwMi0yOS43OHptNC4zMjctMzkuMDI1bDQ3LjMxOC02LjkwNlY0Ny43M2wtNDcuMzE4LjM3NXptNDcuMzI5IDM5LjM0OWwtLjAxMiA0MS4zNC00Ny4zMTgtNi42NzktLjA2Ni0zNC43Mzl6IiBmaWxsPSIjZmZmIi8+PC9zdmc+&amp;logoColor=white" /></a>
   <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/License-MIT-green.svg?logo=opensourceinitiative&amp;logoColor=white" /></a>
@@ -14,9 +10,15 @@
   <a href="README-zh.md"><img alt="[中文说明]" src="https://img.shields.io/badge/%5B%E4%B8%AD%E6%96%87%E8%AF%B4%E6%98%8E%5D-2f3640.svg" /></a>
 </p>
 
-A reversible UI enhancement and startup layer for the official Windows Codex desktop app — bringing a unified settings panel, inline statistics, workspace file tree, enhanced slash command menu, AI chat renaming, auto-hiding input, sortable tables, and compact file changes. Independent community project; not affiliated with OpenAI.
+<p align="center">
+  <strong>Better-Codex — A reversible UI enhancement and startup layer for the official Windows Codex desktop app.</strong>
+  <br />
+  Unified settings panel, inline statistics, workspace file tree, enhanced slash command menu, AI chat renaming, auto-hiding input, sortable tables, and compact file changes. Independent community project; not affiliated with OpenAI.
+  <br />
+  <sub>Windows 11 x64 · Official Codex Store app · English / 简体中文 · Single bundled Node.js 24 runtime (~37 MB portable)</sub>
+</p>
 
-**Windows 11 x64 · Official Codex Store app · English / 简体中文 · Single bundled Node.js 24 runtime (~37 MB portable)**
+---
 
 <p align="center"><img src="Presentation/overview.png" alt="Better-Codex unified Interface settings panel and inline statistics bar, based on a real Codex screenshot" width="760" /></p>
 

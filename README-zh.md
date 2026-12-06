@@ -3,10 +3,6 @@
 </p>
 
 <p align="center">
-  <strong>Better-Codex — 面向 Windows 官方 Codex 桌面端的可插拔界面增强与启动守护层。</strong>
-</p>
-
-<p align="center">
   <a href="https://github.com/MaxMiksa/better-codex/releases/tag/v1.0.0"><img alt="版本" src="https://img.shields.io/badge/version-v1.0.0-blue.svg?logo=github&amp;logoColor=white" /></a>
   <a href="#"><img alt="Windows" src="https://img.shields.io/badge/Platform-Windows-blue.svg?logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTAwIj48cGF0aCBkPSJNNi4zMzcgMTguNjA1bDM1LjY4Ny00Ljg2LjAxNiAzNC40MjItMzUuNjcuMjAzem0zNS42NyAzMy41MjlsLjAyOCAzNC40NTMtMzUuNjctNC45MDUtLjAwMi0yOS43OHptNC4zMjctMzkuMDI1bDQ3LjMxOC02LjkwNlY0Ny43M2wtNDcuMzE4LjM3NXptNDcuMzI5IDM5LjM0OWwtLjAxMiA0MS4zNC00Ny4zMTgtNi42NzktLjA2Ni0zNC43Mzl6IiBmaWxsPSIjZmZmIi8+PC9zdmc+&amp;logoColor=white" /></a>
   <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/License-MIT-green.svg?logo=opensourceinitiative&amp;logoColor=white" /></a>
@@ -14,9 +10,15 @@
   <a href="README.md"><img alt="[English]" src="https://img.shields.io/badge/%5BEnglish%5D-2f3640.svg" /></a>
 </p>
 
-面向 Windows 官方 Codex 桌面端的可插拔界面增强与启动守护层：提供统一界面设置、内嵌统计条、工作区文件树、增强斜杠命令菜单、AI 重命名、输入框自动隐藏、表格排序与多文件变更收起，所有增强均可随时完整撤回。社区独立项目，与 OpenAI 没有隶属关系。
+<p align="center">
+  <strong>Better-Codex — 面向 Windows 官方 Codex 桌面端的可插拔界面增强与启动守护层。</strong>
+  <br />
+  提供统一界面设置、内嵌统计条、工作区文件树、增强斜杠命令菜单、AI 重命名、输入框自动隐藏、表格排序与多文件变更收起，所有增强均可随时完整撤回。社区独立项目，与 OpenAI 没有隶属关系。
+  <br />
+  <sub>Windows 11 x64 · 官方 Codex 商店应用 · 英文 / 简体中文 · 单一内置 Node.js 24 运行环境（便携包约 37 MB）</sub>
+</p>
 
-**Windows 11 x64 · 官方 Codex 商店应用 · 英文 / 简体中文 · 单一内置 Node.js 24 运行环境（便携包约 37 MB）**
+---
 
 <p align="center"><img src="Presentation/zh/overview.png" alt="基于 Codex 真实截图的 Better-Codex 统一界面设置面板与内嵌统计条" width="760" /></p>
 
